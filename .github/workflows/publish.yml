@@ -32,3 +32,4 @@ jobs:
       PYPI_API_TOKEN: ${{secrets.PYPI_API_TOKEN}}
     with:
       generate: true
+      python-version: "3.11"
