@@ -2643,6 +2643,46 @@ $漢字;
         (heredoc_end))))
 
 ===============================================
+Astral-plane UTF-8 identifiers
+===============================================
+
+<?php
+$привет_мир = 42;
+$𠮷 = "𠮷";
+$a𠮷b = 1;
+𠮷𠮷();
+function 𠮷() {}
+class 𠮷 {}
+
+---
+
+(program
+  (php_tag)
+  (expression_statement
+    (assignment_expression
+      left: (variable_name (name))
+      right: (integer)))
+  (expression_statement
+    (assignment_expression
+      left: (variable_name (name))
+      right: (encapsed_string (string_content))))
+  (expression_statement
+    (assignment_expression
+      left: (variable_name (name))
+      right: (integer)))
+  (expression_statement
+    (function_call_expression
+      function: (name)
+      arguments: (arguments)))
+  (function_definition
+    name: (name)
+    parameters: (formal_parameters)
+    body: (compound_statement))
+  (class_declaration
+    name: (name)
+    body: (declaration_list)))
+
+===============================================
 Yield expressions
 ===============================================
 
