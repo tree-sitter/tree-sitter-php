@@ -1655,8 +1655,8 @@ module.exports = function defineGrammar(dialect) {
       // See: https://www.php.net/manual/en/language.variables.basics.php
       name: _ => {
         // We need to side step around the whitespace characters in the extras array.
-        const range = String.raw`\u0080-\u009f\u00a1-\u200a\u200c-\u205f\u2061-\ufefe\uff00-\uffff`;
-        return new RegExp(`[_a-zA-Z${range}][_a-zA-Z${range}\\d]*`);
+        const range = String.raw`\u0080-\u009f\u00a1-\u200a\u200c-\u205f\u2061-\ufefe\uff00-\uffff\u{10000}-\u{10ffff}`;
+        return new RegExp(`[_a-zA-Z${range}][_a-zA-Z${range}\\d]*`, 'u');
       },
 
       comment: _ => token(choice(
