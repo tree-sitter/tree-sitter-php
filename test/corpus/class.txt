@@ -781,6 +781,71 @@ class Point {
               (name))))
         body: (compound_statement)))))
 
+================================================================================
+Constructor property promotion with final modifier
+================================================================================
+
+<?php
+class Point {
+    public function __construct(
+        final public string $a,
+        public final int $b = 1,
+        final private(set) int $c = 0,
+        final public readonly int $d,
+        final string $email,
+    ) {}
+}
+function f(final int $x) {}
+
+--------------------------------------------------------------------------------
+
+(program
+  (php_tag)
+  (class_declaration
+    name: (name)
+    body: (declaration_list
+      (method_declaration
+        (visibility_modifier)
+        name: (name)
+        parameters: (formal_parameters
+          (property_promotion_parameter
+            final: (final_modifier)
+            visibility: (visibility_modifier)
+            type: (primitive_type)
+            name: (variable_name (name)))
+          (property_promotion_parameter
+            visibility: (visibility_modifier)
+            final: (final_modifier)
+            type: (primitive_type)
+            name: (variable_name (name))
+            default_value: (integer))
+          (property_promotion_parameter
+            final: (final_modifier)
+            visibility: (visibility_modifier
+              (operation))
+            type: (primitive_type)
+            name: (variable_name (name))
+            default_value: (integer))
+          (property_promotion_parameter
+            final: (final_modifier)
+            visibility: (visibility_modifier)
+            readonly: (readonly_modifier)
+            type: (primitive_type)
+            name: (variable_name (name)))
+          (simple_parameter
+            final: (final_modifier)
+            type: (primitive_type)
+            name: (variable_name (name))))
+        body: (compound_statement))))
+  (function_definition
+    name: (name)
+    parameters: (formal_parameters
+      (simple_parameter
+        final: (final_modifier)
+        type: (primitive_type)
+        name: (variable_name (name))))
+    body: (compound_statement)))
+
 =========================================
 Readonly class
 =========================================
