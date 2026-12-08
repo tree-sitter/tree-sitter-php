@@ -781,6 +781,120 @@ class Point {
               (name))))
         body: (compound_statement)))))
 
+================================================================================
+Constructor property promotion with final modifier
+================================================================================
+
+<?php
+class Point {
+    public function __construct(
+        final public string $a,
+        public final int $b = 1,
+        final private(set) int $c = 0,
+        final public readonly int $d,
+        final string $email,
+    ) {}
+}
+
+--------------------------------------------------------------------------------
+
+(program
+  (php_tag)
+  (class_declaration
+    name: (name)
+    body: (declaration_list
+      (method_declaration
+        (visibility_modifier)
+        name: (name)
+        parameters: (formal_parameters
+          (property_promotion_parameter
+            final: (final_modifier)
+            visibility: (visibility_modifier)
+            type: (primitive_type)
+            name: (variable_name (name)))
+          (property_promotion_parameter
+            visibility: (visibility_modifier)
+            final: (final_modifier)
+            type: (primitive_type)
+            name: (variable_name (name))
+            default_value: (integer))
+          (property_promotion_parameter
+            final: (final_modifier)
+            visibility: (visibility_modifier
+              (operation))
+            type: (primitive_type)
+            name: (variable_name (name))
+            default_value: (integer))
+          (property_promotion_parameter
+            final: (final_modifier)
+            visibility: (visibility_modifier)
+            readonly: (readonly_modifier)
+            type: (primitive_type)
+            name: (variable_name (name)))
+          (property_promotion_parameter
+            final: (final_modifier)
+            type: (primitive_type)
+            name: (variable_name (name))))
+        body: (compound_statement)))))
+
+================================================================================
+Promoted parameter modifier ordering
+================================================================================
+
+<?php
+class Modifiers {
+    public function __construct(
+        public readonly final int $a,
+        readonly final public int $b,
+        readonly public final int $c,
+        final readonly public int $d,
+        public final readonly int $e,
+        final public readonly int $f,
+        final int $g = 1,
+        readonly int $h = 2,
+        #[Example] final public int &$i = 3,
+    ) {}
+}
+
+--------------------------------------------------------------------------------
+
+(program
+  (php_tag)
+  (class_declaration
+    (name)
+    (declaration_list
+      (method_declaration
+        (visibility_modifier)
+        (name)
+        (formal_parameters
+          (property_promotion_parameter
+            (visibility_modifier) (readonly_modifier) (final_modifier)
+            (primitive_type) (variable_name (name)))
+          (property_promotion_parameter
+            (readonly_modifier) (final_modifier) (visibility_modifier)
+            (primitive_type) (variable_name (name)))
+          (property_promotion_parameter
+            (readonly_modifier) (visibility_modifier) (final_modifier)
+            (primitive_type) (variable_name (name)))
+          (property_promotion_parameter
+            (final_modifier) (readonly_modifier) (visibility_modifier)
+            (primitive_type) (variable_name (name)))
+          (property_promotion_parameter
+            (visibility_modifier) (final_modifier) (readonly_modifier)
+            (primitive_type) (variable_name (name)))
+          (property_promotion_parameter
+            (final_modifier) (visibility_modifier) (readonly_modifier)
+            (primitive_type) (variable_name (name)))
+          (property_promotion_parameter
+            (final_modifier) (primitive_type) (variable_name (name)) (integer))
+          (property_promotion_parameter
+            (readonly_modifier) (primitive_type) (variable_name (name)) (integer))
+          (property_promotion_parameter
+            (attribute_list (attribute_group (attribute (name))))
+            (final_modifier) (visibility_modifier) (primitive_type)
+            (by_ref (variable_name (name))) (integer)))
+        (compound_statement)))))
+
 =========================================
 Readonly class
 =========================================
