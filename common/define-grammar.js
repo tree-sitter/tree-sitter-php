@@ -314,7 +314,7 @@ module.exports = function defineGrammar(dialect) {
         field('body', $.namespace_use_group),
       ),
 
-      namespace_use_group: $ => seq('{', commaSep1($.namespace_use_clause), '}'),
+      namespace_use_group: $ => seq('{', commaSep1($.namespace_use_clause), optional(','), '}'),
 
       trait_declaration: $ => seq(
         optional(field('attributes', $.attribute_list)),
