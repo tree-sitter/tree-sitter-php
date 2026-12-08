@@ -163,6 +163,15 @@ use \Foo\{Bar, Baz};
 use function \Foo\{bar};
 use const \Foo\{BAR};
 
+use Foo\Bar\{Baz, Qux,};
+use function Foo\Bar\{foo, bar,};
+use const Foo\Bar\{BAZ, QUX,};
+
+use Foo\Bar\{
+    Baz,
+    Qux as Quux,
+};
+
 ---
 
 (program
@@ -296,7 +305,44 @@ use const \Foo\{BAR};
       (name))
     body: (namespace_use_group
       (namespace_use_clause
-        (name)))))
+        (name))))
+  (namespace_use_declaration
+    (namespace_name
+      (name)
+      (name))
+    body: (namespace_use_group
+      (namespace_use_clause
+        (name))
+      (namespace_use_clause
+        (name))))
+  (namespace_use_declaration
+    (namespace_name
+      (name)
+      (name))
+    body: (namespace_use_group
+      (namespace_use_clause
+        (name))
+      (namespace_use_clause
+        (name))))
+  (namespace_use_declaration
+    (namespace_name
+      (name)
+      (name))
+    body: (namespace_use_group
+      (namespace_use_clause
+        (name))
+      (namespace_use_clause
+        (name))))
+  (namespace_use_declaration
+    (namespace_name
+      (name)
+      (name))
+    body: (namespace_use_group
+      (namespace_use_clause
+        (name))
+      (namespace_use_clause
+        (name)
+        alias: (name)))))
 
 ==========================
 Namespace names in namespaces
