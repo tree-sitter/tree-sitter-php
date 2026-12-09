@@ -314,7 +314,7 @@ module.exports = function defineGrammar(dialect) {
         field('body', $.namespace_use_group),
       ),
 
-      namespace_use_group: $ => seq('{', commaSep1($.namespace_use_clause), '}'),
+      namespace_use_group: $ => seq('{', commaSep1($.namespace_use_clause), optional(','), '}'),
 
       trait_declaration: $ => seq(
         optional(field('attributes', $.attribute_list)),
@@ -581,7 +581,9 @@ module.exports = function defineGrammar(dialect) {
 
       property_promotion_parameter: $ => seq(
         optional(field('attributes', $.attribute_list)),
+        optional(field('final', $.final_modifier)),
         repeat1(field('visibility', $.visibility_modifier)),
+        optional(field('final', $.final_modifier)),
         optional(field('readonly', $.readonly_modifier)),
         optional(field('type', $.type)), // Note: callable is not a valid type here, but instead of complicating the parser, we defer this checking to any intelligence using the parser
         field('name', choice($.by_ref, $.variable_name)),
@@ -591,6 +593,7 @@ module.exports = function defineGrammar(dialect) {
 
       simple_parameter: $ => seq(
         optional(field('attributes', $.attribute_list)),
+        optional(field('final', $.final_modifier)),
         field('type', optional($.type)),
         optional(field('reference_modifier', $.reference_modifier)),
         field('name', $.variable_name),
@@ -1655,8 +1658,8 @@ module.exports = function defineGrammar(dialect) {
       // See: https://www.php.net/manual/en/language.variables.basics.php
       name: _ => {
         // We need to side step around the whitespace characters in the extras array.
-        const range = String.raw`\u0080-\u009f\u00a1-\u200a\u200c-\u205f\u2061-\ufefe\uff00-\uffff`;
-        return new RegExp(`[_a-zA-Z${range}][_a-zA-Z${range}\\d]*`);
+        const range = String.raw`\u0080-\u009f\u00a1-\u200a\u200c-\u205f\u2061-\ufefe\uff00-\uffff\u{10000}-\u{10ffff}`;
+        return new RegExp(`[_a-zA-Z${range}][_a-zA-Z${range}\\d]*`, 'u');
       },
 
       comment: _ => token(choice(

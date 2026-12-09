@@ -4141,6 +4141,16 @@
           }
         ]
       },
+      "final": {
+        "multiple": true,
+        "required": false,
+        "types": [
+          {
+            "type": "final_modifier",
+            "named": true
+          }
+        ]
+      },
       "name": {
         "multiple": false,
         "required": true,
@@ -4711,6 +4721,16 @@
         "types": [
           {
             "type": "expression",
+            "named": true
+          }
+        ]
+      },
+      "final": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "final_modifier",
             "named": true
           }
         ]
