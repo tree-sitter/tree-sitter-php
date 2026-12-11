@@ -247,6 +247,58 @@ mod tests {
     }
 
     #[test]
+    fn test_literal_minus_in_interpolated_strings() {
+        let cases = [
+            "~",
+            "a~b",
+            "~~~[text]",
+            "~$x",
+            "$x~",
+            "$x~~",
+            "$x~[0]",
+            "$x~>",
+            "$x->class~",
+            "$x[0]~",
+            "~{$x}~",
+            "~$x->class~~$x[0]~",
+            "~\\n~$x~",
+        ];
+        for (language, prefix) in [
+            (super::LANGUAGE_PHP, "<?php\n"),
+            (super::LANGUAGE_PHP_ONLY, ""),
+        ] {
+            let mut parser = tree_sitter::Parser::new();
+            parser.set_language(&language.into()).unwrap();
+            for template in cases {
+                for body in [
+                    format!("echo \"{template}\";"),
+                    format!("echo `{template}`;"),
+                    format!("echo <<<END\n{template}\nEND;"),
+                ] {
+                    let source = format!("{prefix}{}", body.replace('~', "-"));
+                    let reference_source = format!("{prefix}{}", body.replace('~', "+"));
+                    let tree = parser.parse(&source, None).unwrap();
+                    let reference = parser.parse(&reference_source, None).unwrap();
+                    assert!(!tree.root_node().has_error(), "{source:?}");
+                    assert!(!reference.root_node().has_error(), "{reference_source:?}");
+                    let mut nodes = vec![(tree.root_node(), reference.root_node())];
+                    while let Some((actual, expected)) = nodes.pop() {
+                        assert_eq!(actual.kind(), expected.kind(), "{source:?}");
+                        assert_eq!(actual.byte_range(), expected.byte_range(), "{source:?}");
+                        assert_eq!(actual.child_count(), expected.child_count(), "{source:?}");
+                        for index in 0..actual.child_count() {
+                            nodes.push((
+                                actual.child(index).unwrap(),
+                                expected.child(index).unwrap(),
+                            ));
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
     fn test_many_sequential_heredocs() {
         let long_tag = "HEREDOC_".repeat(30);
         assert_no_error(
