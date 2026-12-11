@@ -323,6 +323,8 @@ static bool scan_encapsed_part_string(Scanner *scanner, TSLexer *lexer, bool is_
                     }
                     break;
                 }
+                advance(lexer);
+                break;
             case '[':
                 if (is_after_variable) {
                     return has_content;
