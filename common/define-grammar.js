@@ -1395,7 +1395,7 @@ module.exports = function defineGrammar(dialect) {
       _simple_string_member_access_expression: $ => prec(PREC.MEMBER, seq(
         field('object', $.variable_name),
         '->',
-        field('name', $.name),
+        field('name', reserved('nothing', $.name)),
       )),
 
       _simple_string_subscript_unary_expression: $ => prec.left(seq('-', $.integer)),

@@ -243,3 +243,30 @@ octothorpe immediately after text interpolation
   (expression_statement
     (variable_name (name)))
   (text_interpolation (php_end_tag) (text)))
+
+==============================================
+Keyword property names in interpolated strings
+==============================================
+
+<?php
+$a = "$item->class";
+$b = "$item->function";
+
+---
+
+(program
+  (php_tag)
+  (expression_statement
+    (assignment_expression
+      (variable_name (name))
+      (encapsed_string
+        (member_access_expression
+          (variable_name (name))
+          (name)))))
+  (expression_statement
+    (assignment_expression
+      (variable_name (name))
+      (encapsed_string
+        (member_access_expression
+          (variable_name (name))
+          (name))))))
