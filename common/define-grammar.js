@@ -128,7 +128,7 @@ module.exports = function defineGrammar(dialect) {
     extras: $ => {
       const extras = [
         $.comment,
-        /[\s\u00A0\u200B\u2060\uFEFF]/,
+        /[ \t\r\n]/,
       ];
 
       if (dialect === 'php') {
@@ -192,7 +192,8 @@ module.exports = function defineGrammar(dialect) {
 
       text: _ => repeat1(choice(
         token(prec(-1, /</)),
-        token(prec(1, /[^\s<][^<]*/)),
+        token(prec(1, /#[^<]*/)),
+        token(/[^ \t\r\n<][^<]*/),
       )),
 
       statement: $ => choice(
@@ -1398,7 +1399,7 @@ module.exports = function defineGrammar(dialect) {
       _simple_string_member_access_expression: $ => prec(PREC.MEMBER, seq(
         field('object', $.variable_name),
         '->',
-        field('name', $.name),
+        field('name', reserved('nothing', $.name)),
       )),
 
       _simple_string_subscript_unary_expression: $ => prec.left(seq('-', $.integer)),
@@ -1656,11 +1657,7 @@ module.exports = function defineGrammar(dialect) {
       // for a much larger range of characters to be used in identifiers.
       //
       // See: https://www.php.net/manual/en/language.variables.basics.php
-      name: _ => {
-        // We need to side step around the whitespace characters in the extras array.
-        const range = String.raw`\u0080-\u009f\u00a1-\u200a\u200c-\u205f\u2061-\ufefe\uff00-\uffff\u{10000}-\u{10ffff}`;
-        return new RegExp(`[_a-zA-Z${range}][_a-zA-Z${range}\\d]*`, 'u');
-      },
+      name: _ => /[_a-zA-Z\x80-\u{10ffff}][_a-zA-Z0-9\x80-\u{10ffff}]*/u,
 
       comment: _ => token(choice(
         seq(

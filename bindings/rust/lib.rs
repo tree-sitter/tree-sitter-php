@@ -104,6 +104,148 @@ mod tests {
         assert!(!tree.root_node().has_error());
     }
 
+    fn interpolated_property_ranges(
+        node: tree_sitter::Node<'_>,
+        source: &[u8],
+        ranges: &mut Vec<(usize, usize, String)>,
+    ) {
+        if node.kind() == "member_access_expression" {
+            let name = node.child_by_field_name("name").unwrap();
+            assert_eq!(name.kind(), "name");
+            ranges.push((
+                name.start_byte(),
+                name.end_byte(),
+                name.utf8_text(source).unwrap().to_owned(),
+            ));
+        }
+        let mut cursor = node.walk();
+        for child in node.named_children(&mut cursor) {
+            interpolated_property_ranges(child, source, ranges);
+        }
+    }
+
+    #[test]
+    fn test_interpolated_property_boundaries() {
+        let cases = [
+            ("class", "class"),
+            ("function", "function"),
+            ("CLASS", "CLASS"),
+            ("match", "match"),
+            ("static", "static"),
+            ("false", "false"),
+            ("int", "int"),
+            ("class𐐀", "class𐐀"),
+            ("thing𐐀", "thing𐐀"),
+            ("function\u{a0}more", "function\u{a0}more"),
+            ("thing\u{a0}more", "thing\u{a0}more"),
+            ("\u{a0}class", "\u{a0}class"),
+            ("class\u{200b}more", "class\u{200b}more"),
+            ("thing\u{2060}more", "thing\u{2060}more"),
+            ("function\u{feff}more", "function\u{feff}more"),
+            ("𐀀", "𐀀"),
+            ("😀9", "😀9"),
+            ("yield from", "yield"),
+            ("yield\tfrom", "yield"),
+            ("class.more", "class"),
+            ("class->function", "class"),
+            ("function!", "function"),
+        ];
+        for (language, prefix) in [
+            (super::LANGUAGE_PHP, "<?php\n"),
+            (super::LANGUAGE_PHP_ONLY, ""),
+        ] {
+            let mut parser = tree_sitter::Parser::new();
+            parser.set_language(&language.into()).unwrap();
+            for (label, expected) in cases {
+                for source in [
+                    format!("{prefix}echo \"$o->{label}\";"),
+                    format!("{prefix}echo <<<END\n$o->{label}\nEND;"),
+                    format!("{prefix}echo `$o->{label}`;"),
+                ] {
+                    let tree = parser.parse(&source, None).unwrap();
+                    assert!(!tree.root_node().has_error(), "{source:?}");
+                    let start = source.find("->").unwrap() + 2;
+                    let mut ranges = Vec::new();
+                    interpolated_property_ranges(tree.root_node(), source.as_bytes(), &mut ranges);
+                    assert_eq!(
+                        ranges,
+                        vec![(start, start + expected.len(), expected.to_string())],
+                        "{source:?}",
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn test_identifier_whitespace_boundaries() {
+        for language in [super::LANGUAGE_PHP, super::LANGUAGE_PHP_ONLY] {
+            let mut parser = tree_sitter::Parser::new();
+            parser.set_language(&language.into()).unwrap();
+            for character in [
+                '\u{80}', '\u{85}', '\u{a0}', '\u{1680}', '\u{2000}', '\u{200b}', '\u{2028}',
+                '\u{2029}', '\u{202f}', '\u{205f}', '\u{2060}', '\u{3000}', '\u{feff}', '\u{ff00}',
+                '𐀀', '😀',
+            ] {
+                for label in [format!("class{character}more"), format!("{character}name")] {
+                    for code in [
+                        format!("${label} = 1;"),
+                        format!("function {label}() {{}}"),
+                        format!("class {label} {{}}"),
+                        format!("const {label} = 1;"),
+                        format!("namespace {label};"),
+                        format!("use {label}\\Thing;"),
+                        format!("$o->{label};"),
+                    ] {
+                        let source = format!("<?php\n{code}");
+                        let tree = parser.parse(&source, None).unwrap();
+                        assert!(!tree.root_node().has_error(), "{source:?}");
+                        let start = source.find(&label).unwrap();
+                        let end = start + label.len();
+                        let name = tree
+                            .root_node()
+                            .named_descendant_for_byte_range(start, end)
+                            .unwrap();
+                        assert_eq!(name.kind(), "name", "{source:?}");
+                        assert_eq!(name.byte_range(), start..end, "{source:?}");
+                    }
+                }
+            }
+            for whitespace in [" ", "\t", "\r", "\n", "\r\n"] {
+                let source = format!("<?php\n$a = 1;{whitespace}$b = 2;");
+                let tree = parser.parse(&source, None).unwrap();
+                assert!(!tree.root_node().has_error(), "{source:?}");
+            }
+            for whitespace in ["\u{b}", "\u{c}", "\u{a0}", "\u{200b}", "\u{feff}"] {
+                let source = format!("<?php\n$a = 1;{whitespace}$b = 2;");
+                let tree = parser.parse(&source, None).unwrap();
+                assert!(tree.root_node().has_error(), "{source:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn test_text_after_php_end_tag() {
+        let mut parser = tree_sitter::Parser::new();
+        parser.set_language(&super::LANGUAGE_PHP.into()).unwrap();
+        for text in ["#", "# comment", "#[attribute]", "\u{a0}text"] {
+            let source = format!("<?php echo 1;?>{text}<?php echo 2;");
+            let tree = parser.parse(&source, None).unwrap();
+            assert!(!tree.root_node().has_error(), "{source:?}");
+            let start = source.find("?>").unwrap() + 2;
+            let node = tree
+                .root_node()
+                .named_descendant_for_byte_range(start, start + text.len())
+                .unwrap();
+            assert_eq!(node.kind(), "text", "{source:?}");
+            assert_eq!(
+                node.utf8_text(source.as_bytes()).unwrap(),
+                text,
+                "{source:?}"
+            );
+        }
+    }
+
     #[test]
     fn test_many_sequential_heredocs() {
         let long_tag = "HEREDOC_".repeat(30);

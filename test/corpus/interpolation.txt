@@ -243,3 +243,198 @@ octothorpe immediately after text interpolation
   (expression_statement
     (variable_name (name)))
   (text_interpolation (php_end_tag) (text)))
+
+==============================================
+Keyword property names in interpolated strings
+==============================================
+
+<?php
+$a = "$item->class";
+$b = "$item->function";
+
+---
+
+(program
+  (php_tag)
+  (expression_statement
+    (assignment_expression
+      (variable_name (name))
+      (encapsed_string
+        (member_access_expression
+          (variable_name (name))
+          (name)))))
+  (expression_statement
+    (assignment_expression
+      (variable_name (name))
+      (encapsed_string
+        (member_access_expression
+          (variable_name (name))
+          (name))))))
+
+=============================================================
+Interpolated keyword prefix followed by a supplementary letter
+=============================================================
+
+<?php
+echo "$o->class𐐀";
+
+---
+
+(program
+  (php_tag)
+  (echo_statement
+    (encapsed_string
+      (member_access_expression
+        object: (variable_name (name))
+        name: (name)))))
+
+=======================================================
+Interpolated keyword prefix followed by a no-break space
+=======================================================
+
+<?php
+echo <<<END
+$o->function more
+END;
+
+---
+
+(program
+  (php_tag)
+  (echo_statement
+    (heredoc
+      identifier: (heredoc_start)
+      value: (heredoc_body
+        (member_access_expression
+          object: (variable_name (name))
+          name: (name)))
+      end_tag: (heredoc_end))))
+
+==================================================
+Interpolated keyword prefix followed by a plain space
+==================================================
+
+<?php
+echo "$o->yield from";
+
+---
+
+(program
+  (php_tag)
+  (echo_statement
+    (encapsed_string
+      (member_access_expression
+        object: (variable_name (name))
+        name: (name))
+      (string_content))))
+
+=============================================================
+Interpolated property labels are not limited to keyword prefixes
+=============================================================
+
+<?php
+echo "$o->thing𐐀";
+echo "$o->thing more";
+echo "$o-> class";
+echo "$o->CLASS";
+echo "$o->false";
+echo "$o->int";
+
+---
+
+(program
+  (php_tag)
+  (echo_statement
+    (encapsed_string
+      (member_access_expression (variable_name (name)) (name))))
+  (echo_statement
+    (encapsed_string
+      (member_access_expression (variable_name (name)) (name))))
+  (echo_statement
+    (encapsed_string
+      (member_access_expression (variable_name (name)) (name))))
+  (echo_statement
+    (encapsed_string
+      (member_access_expression (variable_name (name)) (name))))
+  (echo_statement
+    (encapsed_string
+      (member_access_expression (variable_name (name)) (name))))
+  (echo_statement
+    (encapsed_string
+      (member_access_expression (variable_name (name)) (name)))))
+
+=============================================================
+ASCII spaces and punctuation terminate interpolated properties
+=============================================================
+
+<?php
+echo "$o->class.more";
+echo "$o->class->function";
+echo "$o-> class";
+echo "{$o->class} {$o->function}";
+
+---
+
+(program
+  (php_tag)
+  (echo_statement
+    (encapsed_string
+      (member_access_expression (variable_name (name)) (name))
+      (string_content)))
+  (echo_statement
+    (encapsed_string
+      (member_access_expression (variable_name (name)) (name))
+      (string_content)))
+  (echo_statement
+    (encapsed_string (variable_name (name)) (string_content)))
+  (echo_statement
+    (encapsed_string
+      (member_access_expression (variable_name (name)) (name))
+      (string_content)
+      (member_access_expression (variable_name (name)) (name)))))
+
+=============================================================
+Heredoc keyword properties preserve following string content
+=============================================================
+
+<?php
+echo <<<END
+$o->class
+$o->function!
+$o->thing more?
+END;
+
+---
+
+(program
+  (php_tag)
+  (echo_statement
+    (heredoc
+      (heredoc_start)
+      (heredoc_body
+        (member_access_expression (variable_name (name)) (name))
+        (member_access_expression (variable_name (name)) (name))
+        (string_content)
+        (member_access_expression (variable_name (name)) (name))
+        (string_content))
+      (heredoc_end))))
+
+=============================================================
+Keyword property names in execution strings
+=============================================================
+
+<?php
+$command = `echo $o->class𐐀 $o->function`;
+
+---
+
+(program
+  (php_tag)
+  (expression_statement
+    (assignment_expression
+      (variable_name (name))
+      (shell_command_expression
+        (string_content)
+        (member_access_expression (variable_name (name)) (name))
+        (string_content)
+        (member_access_expression (variable_name (name)) (name))))))
