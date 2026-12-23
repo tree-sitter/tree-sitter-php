@@ -690,7 +690,7 @@ module.exports = function defineGrammar(dialect) {
 
       exit_statement: $ => seq(
         keyword('exit'),
-        optional(seq('(', optional($.expression), ')')),
+        optional(seq('(', optional(seq($.expression, optional(','))), ')')),
         $._semicolon,
       ),
 
