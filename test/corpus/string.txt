@@ -674,9 +674,6 @@ EOF;
 
 EOF;
 
-// this should not be parsed as valid but it is
-<<<EOF EOF;
-
 <<<EOT
  \$
 EOT;
@@ -847,11 +844,6 @@ EOL;
     (heredoc
       identifier: (heredoc_start)
       end_tag: (heredoc_end)))
-  (comment)
-  (expression_statement
-    (heredoc
-      identifier: (heredoc_start)
-      end_tag: (heredoc_end)))
   (expression_statement
     (heredoc
       identifier: (heredoc_start)
@@ -946,9 +938,6 @@ EOF;
 
 EOF;
 
-// this should not be parsed as valid but it is
-<<<'EOF' EOF;
-
 <<< 'EOF'
 \x0b, \x0c or \x0d
 EOF;
@@ -1003,11 +992,6 @@ EOF;
     (nowdoc
       identifier: (heredoc_start)
       end_tag: (heredoc_end)))
-  (expression_statement
-    (nowdoc
-      identifier: (heredoc_start)
-      end_tag: (heredoc_end)))
-  (comment)
   (expression_statement
     (nowdoc
       identifier: (heredoc_start)

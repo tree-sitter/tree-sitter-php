@@ -107,6 +107,7 @@ module.exports = function defineGrammar(dialect) {
 
       [$.namespace_name],
       [$.heredoc_body],
+      [$.nowdoc_body],
       [$.parenthesized_expression, $.argument],
     ],
 
@@ -120,8 +121,10 @@ module.exports = function defineGrammar(dialect) {
       $.encapsed_string_chars_after_variable_heredoc,
       $._eof,
       $.heredoc_start,
+      $._quoted_heredoc_start,
       $.heredoc_end,
       $.nowdoc_string,
+      $._new_line,
       $.sentinel_error, // Unused token used to indicate error recovery mode
     ],
 
@@ -1488,44 +1491,37 @@ module.exports = function defineGrammar(dialect) {
       heredoc_body: $ => seq(
         $._new_line,
         repeat1(prec.right(seq(
-          optional($._new_line),
+          repeat($._new_line),
           $._interpolated_string_body_heredoc,
         ))),
       ),
 
       heredoc: $ => seq(
         token('<<<'),
-        optional('"'),
-        field('identifier', $.heredoc_start),
-        optional(token.immediate('"')),
         choice(
-          seq(
-            field('value', $.heredoc_body),
-            $._new_line,
-          ),
-          field('value', optional($.heredoc_body)),
+          field('identifier', $.heredoc_start),
+          seq('"', field('identifier', alias($._quoted_heredoc_start, $.heredoc_start)), token.immediate('"')),
+        ),
+        choice(
+          seq(field('value', $.heredoc_body), repeat1($._new_line)),
+          repeat1($._new_line),
         ),
         field('end_tag', $.heredoc_end),
       ),
 
-      _new_line: _ => /\r?\n|\r/,
-
       nowdoc_body: $ => seq(
         $._new_line,
-        repeat1($.nowdoc_string),
+        repeat1(seq(repeat($._new_line), $.nowdoc_string)),
       ),
 
       nowdoc: $ => seq(
         token('<<<'),
         '\'',
-        field('identifier', $.heredoc_start),
+        field('identifier', alias($._quoted_heredoc_start, $.heredoc_start)),
         token.immediate('\''),
         choice(
-          seq(
-            field('value', $.nowdoc_body),
-            $._new_line,
-          ),
-          field('value', optional($.nowdoc_body)),
+          seq(field('value', $.nowdoc_body), repeat1($._new_line)),
+          repeat1($._new_line),
         ),
         field('end_tag', $.heredoc_end),
       ),

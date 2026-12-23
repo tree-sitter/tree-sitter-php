@@ -15,8 +15,10 @@ enum TokenType {
     ENCAPSED_STRING_CHARS_AFTER_VARIABLE_HEREDOC,
     EOF_TOKEN,
     HEREDOC_START,
+    QUOTED_HEREDOC_START,
     HEREDOC_END,
     NOWDOC_STRING,
+    NEW_LINE,
     SENTINEL_ERROR, // Unused token used to indicate error recovery mode
 };
 
@@ -33,26 +35,21 @@ static inline bool string_eq(String *self, String *other) {
 }
 
 typedef struct {
-    bool end_word_indentation_allowed;
+    bool at_end;
     String word;
 } Heredoc;
 
-#define heredoc_new()                                                                                                  \
-    {                                                                                                                  \
-        .end_word_indentation_allowed = false,                                                                         \
-        .word = array_new(),                                                                                           \
-    };
+static inline Heredoc heredoc_new(void) {
+    return (Heredoc){.word = array_new()};
+}
 
 typedef struct {
-    bool has_leading_whitespace;
     Array(Heredoc) heredocs;
 } Scanner;
 
-typedef enum { Error, End } ScanContentResult;
-
 static inline void reset_heredoc(Heredoc *heredoc) {
     array_delete(&heredoc->word);
-    heredoc->end_word_indentation_allowed = false;
+    heredoc->at_end = false;
 }
 
 static inline void advance(TSLexer *lexer) { lexer->advance(lexer, false); }
@@ -69,7 +66,7 @@ static unsigned serialize(Scanner *scanner, char *buffer) {
         if (size + 5 + word_size >= TREE_SITTER_SERIALIZATION_BUFFER_SIZE) {
             return 0;
         }
-        buffer[size++] = (char)heredoc->end_word_indentation_allowed;
+        buffer[size++] = (char)heredoc->at_end;
         memcpy(&buffer[size], &heredoc->word.size, sizeof(uint32_t));
         size += sizeof(uint32_t);
         if (heredoc->word.size > 0) {
@@ -83,7 +80,6 @@ static unsigned serialize(Scanner *scanner, char *buffer) {
 
 static void deserialize(Scanner *scanner, const char *buffer, unsigned length) {
     unsigned size = 0;
-    scanner->has_leading_whitespace = false;
 
     for (uint32_t i = 0; i < scanner->heredocs.size; i++) {
         reset_heredoc(array_get(&scanner->heredocs, i));
@@ -97,7 +93,7 @@ static void deserialize(Scanner *scanner, const char *buffer, unsigned length) {
     uint8_t open_heredoc_count = buffer[size++];
     for (unsigned i = 0; i < open_heredoc_count; i++) {
         Heredoc heredoc = heredoc_new();
-        heredoc.end_word_indentation_allowed = buffer[size++];
+        heredoc.at_end = buffer[size++];
         memcpy(&heredoc.word.size, &buffer[size], sizeof(uint32_t));
         size += sizeof(uint32_t);
         unsigned word_size = heredoc.word.size * sizeof(heredoc.word.contents[0]);
@@ -112,9 +108,17 @@ static void deserialize(Scanner *scanner, const char *buffer, unsigned length) {
     assert(size == length);
 }
 
+static inline bool is_horizontal_whitespace(int32_t character) {
+    return character == ' ' || character == '\t';
+}
+
+static inline bool is_php_whitespace(int32_t character) {
+    return is_horizontal_whitespace(character) || character == '\r' || character == '\n';
+}
+
 static inline bool scan_whitespace(TSLexer *lexer) {
     for (;;) {
-        while (iswspace(lexer->lookahead)) {
+        while (is_php_whitespace(lexer->lookahead)) {
             advance(lexer);
         }
 
@@ -135,8 +139,13 @@ static inline bool scan_whitespace(TSLexer *lexer) {
     }
 }
 
+static inline bool is_valid_name_start(int32_t character) {
+    return (character >= 'a' && character <= 'z') || (character >= 'A' && character <= 'Z') ||
+           character == '_' || character >= 0x80;
+}
+
 static inline bool is_valid_name_char(TSLexer *lexer) {
-    return iswalnum(lexer->lookahead) || lexer->lookahead == '_' || lexer->lookahead >= 0x80;
+    return is_valid_name_start(lexer->lookahead) || (lexer->lookahead >= '0' && lexer->lookahead <= '9');
 }
 
 static inline bool is_escapable_sequence(TSLexer *lexer) {
@@ -178,37 +187,20 @@ static String scan_heredoc_word(TSLexer *lexer) {
     return result;
 }
 
+static inline bool finish_heredoc(Scanner *scanner, TSLexer *lexer) {
+    lexer->mark_end(lexer);
+    lexer->result_symbol = HEREDOC_END;
+    Heredoc doc = array_pop(&scanner->heredocs);
+    array_delete(&doc.word);
+    return true;
+}
+
 static inline bool scan_nowdoc_string(Scanner *scanner, TSLexer *lexer) {
-    bool has_consumed_content = false;
     if (scanner->heredocs.size == 0) {
         return false;
     }
 
-    // While PHP requires the nowdoc end tag to be the very first on a new line,
-    // there may be an arbitrary amount of whitespace before the closing token
-    while (iswspace(lexer->lookahead)) {
-        advance(lexer);
-        has_consumed_content = true;
-    }
-
-    bool end_tag_matched = false;
-    String heredoc_tag = array_back(&scanner->heredocs)->word;
-
-    for (uint32_t i = 0; i < heredoc_tag.size; i++) {
-        if (lexer->lookahead != heredoc_tag.contents[i]) {
-            break;
-        }
-        advance(lexer);
-        has_consumed_content = true;
-
-        end_tag_matched = (i == heredoc_tag.size - 1 && !is_valid_name_char(lexer));
-    }
-
-    if (end_tag_matched) {
-        return false;
-    }
-
-    for (bool has_content = has_consumed_content;; has_content = true) {
+    for (bool has_content = false;; has_content = true) {
         lexer->mark_end(lexer);
 
         switch (lexer->lookahead) {
@@ -226,39 +218,9 @@ static inline bool scan_nowdoc_string(Scanner *scanner, TSLexer *lexer) {
     return false;
 }
 
-static bool scan_encapsed_part_string(Scanner *scanner, TSLexer *lexer, bool is_after_variable, bool is_heredoc,
+static bool scan_encapsed_part_string(TSLexer *lexer, bool is_after_variable, bool is_heredoc,
                                       bool is_execution_string) {
-    bool has_consumed_content = false;
-
-    if (is_heredoc && scanner->heredocs.size > 0) {
-        // While PHP requires the heredoc end tag to be the very first on a new
-        // line, there may be an arbitrary amount of whitespace before the
-        // closing token However, we should not consume \r or \n
-        while (iswspace(lexer->lookahead) && lexer->lookahead != '\r' && lexer->lookahead != '\n') {
-            advance(lexer);
-            has_consumed_content = true;
-        }
-
-        String heredoc_tag = array_back(&scanner->heredocs)->word;
-
-        bool end_tag_matched = false;
-
-        for (uint32_t i = 0; i < heredoc_tag.size; i++) {
-            if (lexer->lookahead != heredoc_tag.contents[i]) {
-                break;
-            }
-            has_consumed_content = true;
-            advance(lexer);
-
-            end_tag_matched = (i == heredoc_tag.size - 1 && !is_valid_name_char(lexer));
-        }
-
-        if (end_tag_matched) {
-            return false;
-        }
-    }
-
-    for (bool has_content = has_consumed_content;; has_content = true) {
+    for (bool has_content = false;; has_content = true) {
         lexer->mark_end(lexer);
 
         switch (lexer->lookahead) {
@@ -307,7 +269,7 @@ static bool scan_encapsed_part_string(Scanner *scanner, TSLexer *lexer, bool is_
             case '$':
                 advance(lexer);
 
-                if ((is_valid_name_char(lexer) && !iswdigit(lexer->lookahead)) || lexer->lookahead == '{') {
+                if (is_valid_name_start(lexer->lookahead) || lexer->lookahead == '{') {
                     return has_content;
                 }
                 break;
@@ -357,56 +319,66 @@ static bool scan(Scanner *scanner, TSLexer *lexer, const bool *valid_symbols) {
         return false;
     }
 
-    scanner->has_leading_whitespace = false;
-
     lexer->mark_end(lexer);
 
-    if (valid_symbols[ENCAPSED_STRING_CHARS_AFTER_VARIABLE]) {
-        lexer->result_symbol = ENCAPSED_STRING_CHARS_AFTER_VARIABLE;
-        return scan_encapsed_part_string(scanner, lexer,
-                                         /* is_after_variable */ true,
-                                         /* is_heredoc */ false,
-                                         /* is_execution_string */ false);
+    if (valid_symbols[NEW_LINE] && scanner->heredocs.size > 0 &&
+        (lexer->lookahead == '\r' || lexer->lookahead == '\n')) {
+        if (lexer->lookahead == '\r') {
+            advance(lexer);
+        }
+        if (lexer->lookahead == '\n') {
+            advance(lexer);
+        }
+        lexer->mark_end(lexer);
+        Heredoc *heredoc = array_back(&scanner->heredocs);
+        while (is_horizontal_whitespace(lexer->lookahead)) {
+            advance(lexer);
+        }
+        heredoc->at_end = true;
+        for (uint32_t index = 0; index < heredoc->word.size; index++) {
+            if (lexer->lookahead != heredoc->word.contents[index]) {
+                heredoc->at_end = false;
+                break;
+            }
+            advance(lexer);
+        }
+        heredoc->at_end = heredoc->at_end && !is_valid_name_char(lexer);
+        lexer->result_symbol = NEW_LINE;
+        return true;
     }
 
-    if (valid_symbols[ENCAPSED_STRING_CHARS]) {
-        lexer->result_symbol = ENCAPSED_STRING_CHARS;
-        return scan_encapsed_part_string(scanner, lexer,
-                                         /* is_after_variable */ false,
-                                         /* is_heredoc */ false,
-                                         /* is_execution_string */ false);
+    if (scanner->heredocs.size > 0 && array_back(&scanner->heredocs)->at_end) {
+        if (!valid_symbols[HEREDOC_END]) {
+            return false;
+        }
+        while (is_horizontal_whitespace(lexer->lookahead)) {
+            skip(lexer);
+        }
+        String word = scan_heredoc_word(lexer);
+        bool matches = string_eq(&word, &array_back(&scanner->heredocs)->word);
+        array_delete(&word);
+        return matches && finish_heredoc(scanner, lexer);
     }
 
-    if (valid_symbols[EXECUTION_STRING_CHARS_AFTER_VARIABLE]) {
-        lexer->result_symbol = EXECUTION_STRING_CHARS_AFTER_VARIABLE;
-        return scan_encapsed_part_string(scanner, lexer,
-                                         /* is_after_variable */ true,
-                                         /* is_heredoc */ false,
-                                         /* is_execution_string */ true);
-    }
-
-    if (valid_symbols[EXECUTION_STRING_CHARS]) {
-        lexer->result_symbol = EXECUTION_STRING_CHARS;
-        return scan_encapsed_part_string(scanner, lexer,
-                                         /* is_after_variable */ false,
-                                         /* is_heredoc */ false,
-                                         /* is_execution_string */ true);
-    }
-
-    if (valid_symbols[ENCAPSED_STRING_CHARS_AFTER_VARIABLE_HEREDOC]) {
-        lexer->result_symbol = ENCAPSED_STRING_CHARS_AFTER_VARIABLE_HEREDOC;
-        return scan_encapsed_part_string(scanner, lexer,
-                                         /* is_after_variable */ true,
-                                         /* is_heredoc */ true,
-                                         /* is_execution_string */ false);
-    }
-
-    if (valid_symbols[ENCAPSED_STRING_CHARS_HEREDOC]) {
-        lexer->result_symbol = ENCAPSED_STRING_CHARS_HEREDOC;
-        return scan_encapsed_part_string(scanner, lexer,
-                                         /* is_after_variable */ false,
-                                         /* is_heredoc */ true,
-                                         /* is_execution_string */ false);
+    static const struct {
+        enum TokenType symbol;
+        bool after_variable;
+        bool heredoc;
+        bool execution_string;
+    } string_modes[] = {
+        {.symbol = ENCAPSED_STRING_CHARS_AFTER_VARIABLE, .after_variable = true},
+        {.symbol = ENCAPSED_STRING_CHARS},
+        {.symbol = EXECUTION_STRING_CHARS_AFTER_VARIABLE, .after_variable = true, .execution_string = true},
+        {.symbol = EXECUTION_STRING_CHARS, .execution_string = true},
+        {.symbol = ENCAPSED_STRING_CHARS_AFTER_VARIABLE_HEREDOC, .after_variable = true, .heredoc = true},
+        {.symbol = ENCAPSED_STRING_CHARS_HEREDOC, .heredoc = true},
+    };
+    for (uint32_t index = 0; index < sizeof(string_modes) / sizeof(string_modes[0]); index++) {
+        if (valid_symbols[string_modes[index].symbol]) {
+            lexer->result_symbol = string_modes[index].symbol;
+            return scan_encapsed_part_string(lexer, string_modes[index].after_variable,
+                                            string_modes[index].heredoc, string_modes[index].execution_string);
+        }
     }
 
     if (valid_symbols[NOWDOC_STRING]) {
@@ -414,28 +386,33 @@ static bool scan(Scanner *scanner, TSLexer *lexer, const bool *valid_symbols) {
         return scan_nowdoc_string(scanner, lexer);
     }
 
-    if (valid_symbols[HEREDOC_END]) {
-        lexer->result_symbol = HEREDOC_END;
-        if (scanner->heredocs.size == 0) {
-            return false;
-        }
+    if (valid_symbols[HEREDOC_START] || valid_symbols[QUOTED_HEREDOC_START]) {
+        bool is_quoted = valid_symbols[QUOTED_HEREDOC_START];
+        lexer->result_symbol = is_quoted ? QUOTED_HEREDOC_START : HEREDOC_START;
+        Heredoc heredoc = heredoc_new();
 
-        Heredoc heredoc = *array_back(&scanner->heredocs);
-
-        while (iswspace(lexer->lookahead)) {
+        while (!is_quoted && is_horizontal_whitespace(lexer->lookahead)) {
             skip(lexer);
         }
 
-        String word = scan_heredoc_word(lexer);
-        if (!string_eq(&word, &heredoc.word)) {
-            array_delete(&word);
+        if (!is_valid_name_start(lexer->lookahead)) {
             return false;
         }
-        array_delete(&word);
-
+        heredoc.word = scan_heredoc_word(lexer);
         lexer->mark_end(lexer);
-        Heredoc doc = array_pop(&scanner->heredocs);
-        array_delete(&doc.word);
+        if (is_quoted) {
+            if (lexer->lookahead != '\'' && lexer->lookahead != '"') {
+                array_delete(&heredoc.word);
+                return false;
+            }
+            advance(lexer);
+        }
+        if (lexer->lookahead != '\r' && lexer->lookahead != '\n') {
+            array_delete(&heredoc.word);
+            return false;
+        }
+
+        array_push(&scanner->heredocs, heredoc);
         return true;
     }
 
@@ -445,25 +422,6 @@ static bool scan(Scanner *scanner, TSLexer *lexer, const bool *valid_symbols) {
 
     if (valid_symbols[EOF_TOKEN] && lexer->eof(lexer)) {
         lexer->result_symbol = EOF_TOKEN;
-        return true;
-    }
-
-    if (valid_symbols[HEREDOC_START]) {
-        lexer->result_symbol = HEREDOC_START;
-        Heredoc heredoc = heredoc_new();
-
-        while (iswspace(lexer->lookahead)) {
-            skip(lexer);
-        }
-
-        heredoc.word = scan_heredoc_word(lexer);
-        if (heredoc.word.size == 0) {
-            array_delete(&heredoc.word);
-            return false;
-        }
-        lexer->mark_end(lexer);
-
-        array_push(&scanner->heredocs, heredoc);
         return true;
     }
 
