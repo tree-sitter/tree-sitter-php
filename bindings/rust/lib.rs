@@ -627,6 +627,110 @@ mod tests {
     }
 
     #[test]
+    fn test_keyword_named_argument_labels() {
+        let labels = [
+            "array",
+            "static",
+            "self",
+            "parent",
+            "namespace",
+            "function",
+            "fn",
+            "match",
+            "true",
+            "false",
+            "null",
+            "while",
+            "class",
+            "return",
+            "yield",
+            "unset",
+            "int",
+            "callable",
+            "string",
+            "readonly",
+            "include",
+            "throw",
+            "argument",
+            "ARRAY",
+            "FUNCTION",
+            "é𐀀",
+        ];
+        for (language, prefix) in [
+            (super::LANGUAGE_PHP, "<?php\n"),
+            (super::LANGUAGE_PHP_ONLY, ""),
+        ] {
+            let mut parser = tree_sitter::Parser::new();
+            parser.set_language(&language.into()).unwrap();
+            for label in labels {
+                for code in [
+                    format!("foo({label}: 1);"),
+                    format!("$o->foo({label}: 1);"),
+                    format!("C::foo({label}: 1);"),
+                    format!("new C({label}: 1);"),
+                    format!("#[A({label}: 1)] class C {{}}"),
+                    format!("foo({label} /* comment */ : 1);"),
+                    format!("foo({label} // comment\n: 1);"),
+                    format!("foo({label} # comment\n: 1);"),
+                ] {
+                    let source = format!("{prefix}{code}");
+                    let tree = parser.parse(&source, None).unwrap();
+                    assert!(!tree.root_node().has_error(), "{source:?}");
+                    let mut nodes = vec![tree.root_node()];
+                    let mut labels_found = 0;
+                    while let Some(node) = nodes.pop() {
+                        if node.kind() == "argument" {
+                            let name = node.child_by_field_name("name").unwrap();
+                            assert_eq!(name.kind(), "name", "{source:?}");
+                            assert_eq!(name.child_count(), 0, "{source:?}");
+                            assert_eq!(
+                                name.utf8_text(source.as_bytes()).unwrap(),
+                                label,
+                                "{source:?}"
+                            );
+                            let start = source.find(label).unwrap();
+                            assert_eq!(name.byte_range(), start..start + label.len(), "{source:?}");
+                            labels_found += 1;
+                        }
+                        for index in 0..node.named_child_count() {
+                            nodes.push(node.named_child(index.try_into().unwrap()).unwrap());
+                        }
+                    }
+                    assert_eq!(labels_found, 1, "{source:?}");
+                }
+            }
+            for (code, valid) in [
+                ("foo(while);", false),
+                ("foo(array);", false),
+                ("foo(static);", false),
+                ("foo(namespace);", false),
+                ("foo(function);", false),
+                ("foo(fn);", false),
+                ("foo(match);", false),
+                ("foo(class);", false),
+                ("foo(while ? 1 : 2);", false),
+                ("foo(while: ${while});", false),
+                ("foo(self);", true),
+                ("foo(parent);", true),
+                ("foo(true);", true),
+                ("foo($while);", true),
+                ("foo(array: array(1));", true),
+                ("foo(function: function() {});", true),
+                ("foo(fn: fn() => 1);", true),
+                ("foo(match: match($x) { default => 1 });", true),
+                ("foo(static: static fn() => 1);", true),
+                ("foo(namespace: namespace\\X);", true),
+                ("foo(while: \"$x[while]\");", true),
+                ("foo(true: true, false: false, null: null);", true),
+            ] {
+                let source = format!("{prefix}{code}");
+                let tree = parser.parse(&source, None).unwrap();
+                assert_eq!(!tree.root_node().has_error(), valid, "{source:?}");
+            }
+        }
+    }
+
+    #[test]
     fn test_many_sequential_heredocs() {
         let long_tag = "HEREDOC_".repeat(30);
         assert_no_error(

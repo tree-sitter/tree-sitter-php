@@ -71,6 +71,8 @@ const OTHER_RESERVED_KEYWORD_SET = [
   'never', 'null', 'object', 'string', 'true', 'void',
 ].map(r => keyword(r, false));
 
+const RELATIVE_SCOPE_KEYWORDS = ['self', 'parent', 'static'];
+
 /**
  * The types a value can be cast to, e.g. `(int) $x`.
  *
@@ -1295,9 +1297,7 @@ module.exports = function defineGrammar(dialect) {
       ),
 
       relative_scope: _ => prec(PREC.SCOPE, choice(
-        keyword('self'),
-        keyword('parent'),
-        keyword('static'),
+        ...RELATIVE_SCOPE_KEYWORDS.map(scope => keyword(scope)),
       )),
 
       variadic_placeholder: _ => '...',
@@ -1314,7 +1314,7 @@ module.exports = function defineGrammar(dialect) {
         optional($._argument_name),
         optional(field('reference_modifier', $.reference_modifier)),
         choice(
-          alias($.relative_scope, $.name),
+          alias(choice(keyword('self', false), keyword('parent', false)), $.name),
           $.variadic_unpacking,
           $.expression,
           $.argument_placeholder,
@@ -1324,18 +1324,12 @@ module.exports = function defineGrammar(dialect) {
       _argument_name: $ => seq(
         field('name', alias(
           choice(
-            reserved('nothing', $.name),
+            $.name,
+            ...BASE_RESERVED_KEYWORD_SET.filter(rule => !rule.source.includes(' ')),
+            ...OTHER_RESERVED_KEYWORD_SET,
             ...CAST_TYPES.map(type => keyword(type, false)),
-            keyword('fn', false),
-            keyword('function', false),
-            keyword('match', false),
-            keyword('namespace', false),
-            keyword('null', false),
-            keyword('static', false),
-            keyword('throw', false),
-            keyword('parent', false),
-            keyword('self', false),
-            /true|false/i,
+            ...RELATIVE_SCOPE_KEYWORDS.map(scope => keyword(scope, false)),
+            $.boolean,
           ),
           $.name,
         )),
