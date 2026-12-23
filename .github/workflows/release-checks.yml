@@ -1,0 +1,182 @@
+name: Test release builds
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/release-checks.yml"
+      - ".github/workflows/publish.yml"
+      - ".github/scripts/release-builds*.js"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "package.json"
+      - "package-lock.json"
+      - "binding.gyp"
+      - "pyproject.toml"
+      - "setup.py"
+      - "tree-sitter.json"
+      - "bindings/rust/**"
+      - "bindings/node/**"
+      - "bindings/python/**"
+      - "common/**/*.h"
+      - "php/src/scanner.c"
+      - "php_only/src/scanner.c"
+      - "php/src/tree_sitter/**"
+      - "php_only/src/tree_sitter/**"
+      - "queries/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: ${{github.workflow}}-${{github.ref}}
+  cancel-in-progress: true
+
+jobs:
+  changes:
+    name: Select package builds
+    runs-on: ubuntu-latest
+    outputs:
+      rust: ${{steps.select.outputs.rust}}
+      node: ${{steps.select.outputs.node}}
+      python: ${{steps.select.outputs.python}}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+      - name: Test build selection
+        run: node --test .github/scripts/release-builds.test.js
+      - name: Select builds
+        id: select
+        uses: actions/github-script@v9
+        with:
+          script: |
+            const selectReleaseBuilds = require('./.github/scripts/release-builds.js');
+            let files = null;
+            if (context.eventName === 'pull_request') {
+              const changes = await github.paginate(github.rest.pulls.listFiles, {
+                ...context.repo,
+                pull_number: context.issue.number,
+                per_page: 100,
+              });
+              files = changes.flatMap(file => [file.filename, file.previous_filename].filter(Boolean));
+              if (changes.length >= 3000) files = null;
+            }
+            for (const [name, enabled] of Object.entries(selectReleaseBuilds(files))) {
+              core.setOutput(name, enabled);
+            }
+
+  rust:
+    name: Verify Rust package
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+      - name: Set up Rust
+        uses: actions-rust-lang/setup-rust-toolchain@v2
+      - name: Build and verify package
+        run: cargo package --locked
+
+  node:
+    name: Build NodeJS (${{matrix.os}})
+    needs: changes
+    if: needs.changes.outputs.node == 'true'
+    runs-on: ${{matrix.os}}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os:
+          - windows-2022
+          - windows-11-arm
+          - ubuntu-24.04
+          - ubuntu-24.04-arm
+          - macos-15
+          - macos-15-intel
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+      - name: Set up NodeJS
+        uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: npm
+      - name: Install dependencies
+        run: npm ci --omit peer --omit optional
+      - name: Build release binary
+        run: npm exec -- prebuildify -t 20.19.5
+      - name: Check package contents
+        run: npm pack --dry-run
+
+  wasm:
+    name: Build Wasm binaries
+    needs: changes
+    if: needs.changes.outputs.node == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+      - name: Set up NodeJS
+        uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: npm
+      - name: Install dependencies
+        run: npm ci --omit peer --omit optional
+      - name: Build Wasm binaries
+        run: |
+          while read -r grammar_dir; do
+            npm exec -- tree-sitter build --wasm "$grammar_dir"
+          done < <(jq -r '.grammars[].path // "."' tree-sitter.json)
+
+  python-sdist:
+    name: Build Python wheel from source distribution
+    needs: changes
+    if: needs.changes.outputs.python == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+      - name: Install build tools
+        run: python -m pip install --upgrade build
+      - name: Build source distribution
+        run: python -m build --sdist
+      - name: Build wheel from source distribution
+        run: python -m pip wheel --no-deps --wheel-dir dist dist/*.tar.gz
+
+  python-wheels:
+    name: Build Python wheels (${{matrix.os}})
+    needs: changes
+    if: needs.changes.outputs.python == 'true'
+    runs-on: ${{matrix.os}}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os:
+          - windows-2025
+          - windows-11-arm
+          - ubuntu-24.04
+          - ubuntu-24.04-arm
+          - macos-15
+          - macos-15-intel
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+      - name: Build wheels
+        uses: pypa/cibuildwheel@v4.4
+        with:
+          output-dir: dist
+        env:
+          CIBW_ARCHS: native
+          CIBW_TEST_COMMAND: >-
+            python -c "import tree_sitter_php; assert tree_sitter_php.language_php(); assert tree_sitter_php.language_php_only()"
