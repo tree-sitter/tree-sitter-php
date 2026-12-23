@@ -1407,7 +1407,7 @@ module.exports = function defineGrammar(dialect) {
       _simple_string_array_access_argument: $ => choice(
         $.integer,
         alias($._simple_string_subscript_unary_expression, $.unary_op_expression),
-        $.name,
+        reserved('nothing', $.name),
         $.variable_name,
       ),
 
