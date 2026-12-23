@@ -5,9 +5,15 @@ on:
     branches: [master]
     paths:
       - common/define-grammar.js
+      - package.json
+      - package-lock.json
+      - .github/workflows/lint.yml
   pull_request:
     paths:
       - common/define-grammar.js
+      - package.json
+      - package-lock.json
+      - .github/workflows/lint.yml
 
 jobs:
   lint:
@@ -19,7 +25,7 @@ jobs:
         uses: actions/setup-node@v7
         with:
           cache: npm
-          node-version: ${{vars.NODE_VERSION}}
+          node-version: "24"
       - name: Install modules
         run: npm ci --legacy-peer-deps
       - name: Run ESLint
