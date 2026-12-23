@@ -299,6 +299,50 @@ mod tests {
     }
 
     #[test]
+    fn test_interpolated_keyword_array_keys() {
+        let cases = [
+            ("while", true),
+            ("class", true),
+            ("function", true),
+            ("match", true),
+            ("namespace", true),
+            ("int", true),
+            ("true", true),
+            ("null", true),
+            ("1", true),
+            ("$while", true),
+            ("while + 1", false),
+        ];
+        for (language, prefix) in [
+            (super::LANGUAGE_PHP, "<?php\n"),
+            (super::LANGUAGE_PHP_ONLY, ""),
+        ] {
+            let mut parser = tree_sitter::Parser::new();
+            parser.set_language(&language.into()).unwrap();
+            for (key, valid) in cases {
+                for source in [
+                    format!("{prefix}echo \"$x[{key}]\";"),
+                    format!("{prefix}echo `$x[{key}]`;"),
+                    format!("{prefix}echo <<<END\n$x[{key}]\nEND;"),
+                ] {
+                    let tree = parser.parse(&source, None).unwrap();
+                    assert_eq!(!tree.root_node().has_error(), valid, "{source:?}");
+                    if valid && key.as_bytes()[0].is_ascii_alphabetic() {
+                        let start = source.find('[').unwrap() + 1;
+                        let end = start + key.len();
+                        let name = tree
+                            .root_node()
+                            .named_descendant_for_byte_range(start, end)
+                            .unwrap();
+                        assert_eq!(name.kind(), "name", "{source:?}");
+                        assert_eq!(name.byte_range(), start..end, "{source:?}");
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
     fn test_many_sequential_heredocs() {
         let long_tag = "HEREDOC_".repeat(30);
         assert_no_error(

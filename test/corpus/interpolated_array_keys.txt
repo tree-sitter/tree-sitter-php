@@ -1,0 +1,57 @@
+=================================================
+Keyword array keys in double-quoted strings
+=================================================
+
+<?php
+echo "$x[while] $x[class] $x[function]";
+
+---
+
+(program
+  (php_tag)
+  (echo_statement
+    (encapsed_string
+      (subscript_expression (variable_name (name)) (name))
+      (string_content)
+      (subscript_expression (variable_name (name)) (name))
+      (string_content)
+      (subscript_expression (variable_name (name)) (name)))))
+
+=================================================
+Keyword array keys in execution strings
+=================================================
+
+<?php
+echo `$x[match] $x[namespace]`;
+
+---
+
+(program
+  (php_tag)
+  (echo_statement
+    (shell_command_expression
+      (subscript_expression (variable_name (name)) (name))
+      (string_content)
+      (subscript_expression (variable_name (name)) (name)))))
+
+=================================================
+Keyword array keys in heredocs
+=================================================
+
+<?php
+echo <<<END
+$x[while] $x[int]
+END;
+
+---
+
+(program
+  (php_tag)
+  (echo_statement
+    (heredoc
+      (heredoc_start)
+      (heredoc_body
+        (subscript_expression (variable_name (name)) (name))
+        (string_content)
+        (subscript_expression (variable_name (name)) (name)))
+      (heredoc_end))))
