@@ -503,6 +503,130 @@ mod tests {
     }
 
     #[test]
+    fn test_reserved_dynamic_variable_contexts() {
+        let cases = [
+            ("echo ${while};", false),
+            ("echo ${class};", false),
+            ("echo ${function};", false),
+            ("echo ${match};", false),
+            ("echo ${namespace};", false),
+            ("echo ${while + 1};", false),
+            ("echo while;", false),
+            ("echo class;", false),
+            ("echo (while);", false),
+            ("echo ${foo};", true),
+            ("echo ${int};", true),
+            ("echo ${true};", true),
+            ("echo ${null};", true),
+            ("echo ${foo + 1};", true),
+            ("echo ${$while};", true),
+            ("echo $while;", true),
+            ("echo \"${while}\";", true),
+            ("echo \"${class}\";", true),
+            ("echo \"${function}\";", true),
+            ("echo \"${namespace}\";", true),
+            ("echo \"${while[0]}\";", true),
+            ("echo \"${function[0]}\";", true),
+            ("echo \"${foo + 1}\";", true),
+            ("echo \"${ foo}\";", true),
+            ("echo \"${$while}\";", true),
+            ("echo \"${while + 1}\";", false),
+            ("echo \"${ while}\";", false),
+            ("echo \"${function }\";", false),
+            ("echo \"${while [0]}\";", false),
+            ("echo while\\foo;", true),
+            ("echo true\\foo;", true),
+            ("echo Foo\\while;", true),
+            ("echo \\while;", true),
+            ("echo namespace\\while;", true),
+            ("echo NAMESPACE\\Foo;", true),
+            ("echo \\namespace\\while;", true),
+            ("echo ${while\\foo};", true),
+            ("echo ${\\while};", true),
+            ("namespace while;", true),
+            ("namespace Foo\\while;", true),
+            ("use while\\Foo;", true),
+            ("use Foo\\while\\{Bar, Baz};", true),
+            ("new while\\class();", true),
+            ("foo(while: 1);", true),
+            ("class A { function f(STRING $v): static {} }", true),
+            ("class A { function f(): static|false {} }", true),
+            ("class A { function f(): ?static {} }", true),
+        ];
+        for (language, prefix) in [
+            (super::LANGUAGE_PHP, "<?php\n"),
+            (super::LANGUAGE_PHP_ONLY, ""),
+        ] {
+            let mut parser = tree_sitter::Parser::new();
+            parser.set_language(&language.into()).unwrap();
+            for (code, valid) in cases {
+                let mut sources = vec![format!("{prefix}{code}")];
+                if let Some(body) = code
+                    .strip_prefix("echo \"")
+                    .and_then(|body| body.strip_suffix("\";"))
+                {
+                    sources.push(format!("{prefix}echo `{body}`;"));
+                    sources.push(format!("{prefix}echo <<<END\n{body}\nEND;"));
+                }
+                for source in sources {
+                    let tree = parser.parse(&source, None).unwrap();
+                    assert_eq!(!tree.root_node().has_error(), valid, "{source:?}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn test_qualified_identifier_ranges() {
+        for (language, tag) in [
+            (super::LANGUAGE_PHP, "<?php\n"),
+            (super::LANGUAGE_PHP_ONLY, ""),
+        ] {
+            let mut parser = tree_sitter::Parser::new();
+            parser.set_language(&language.into()).unwrap();
+            for (prefix, label) in [
+                ("while", "foo"),
+                ("true", "foo"),
+                ("namespace", "while"),
+                ("Foo", "class"),
+                ("é𐀀", "function"),
+            ] {
+                for leading_slash in ["", "\\"] {
+                    let qualified = format!("{leading_slash}{prefix}\\{label}");
+                    for source in [
+                        format!("{tag}echo \t{qualified};"),
+                        format!("{tag}echo ${{{qualified}}};"),
+                    ] {
+                        let tree = parser.parse(&source, None).unwrap();
+                        assert!(!tree.root_node().has_error(), "{source:?}");
+                        let mut expected = Vec::new();
+                        if prefix != "namespace" || !leading_slash.is_empty() {
+                            let start = source.find(prefix).unwrap();
+                            expected.push((prefix.to_string(), start..start + prefix.len()));
+                        }
+                        let start = source.rfind(label).unwrap();
+                        expected.push((label.to_string(), start..start + label.len()));
+                        let mut actual = Vec::new();
+                        let mut nodes = vec![tree.root_node()];
+                        while let Some(node) = nodes.pop() {
+                            if node.kind() == "name" {
+                                actual.push((
+                                    node.utf8_text(source.as_bytes()).unwrap().to_string(),
+                                    node.byte_range(),
+                                ));
+                            }
+                            for index in (0..node.child_count()).rev() {
+                                nodes.push(node.child(index).unwrap());
+                            }
+                        }
+                        assert_eq!(actual, expected, "{source:?}");
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
     fn test_many_sequential_heredocs() {
         let long_tag = "HEREDOC_".repeat(30);
         assert_no_error(

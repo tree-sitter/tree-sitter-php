@@ -105,7 +105,7 @@ module.exports = function defineGrammar(dialect) {
       [$.intersection_type],
       [$.if_statement],
 
-      [$.namespace_name],
+      [$._qualified_namespace_name],
       [$.heredoc_body],
       [$.nowdoc_body],
       [$.parenthesized_expression, $.argument],
@@ -125,6 +125,9 @@ module.exports = function defineGrammar(dialect) {
       $.heredoc_end,
       $.nowdoc_string,
       $._new_line,
+      $._qualified_name_prefix,
+      $._relative_name_prefix,
+      $._string_varname,
       $.sentinel_error, // Unused token used to indicate error recovery mode
     ],
 
@@ -284,17 +287,22 @@ module.exports = function defineGrammar(dialect) {
       _namespace_use_type: _ => choice(keyword('function'), keyword('const')),
 
       qualified_name: $ => seq(
-        field('prefix', seq(optional('\\'), optional($.namespace_name), '\\')),
-        reserved('classes', $.name),
+        field('prefix', seq(optional('\\'), optional(alias($._qualified_namespace_name, $.namespace_name)), '\\')),
+        reserved('nothing', $.name),
       ),
 
       relative_name: $ => seq(
         field('prefix', seq(
-          keyword('namespace'),
-          optional(seq('\\', $.namespace_name)),
+          alias($._relative_name_prefix, 'namespace'),
+          optional(seq('\\', alias($._qualified_namespace_name, $.namespace_name))),
           '\\',
         )),
-        reserved('classes', $.name),
+        reserved('nothing', $.name),
+      ),
+
+      _qualified_namespace_name: $ => seq(
+        alias($._qualified_name_prefix, $.name),
+        repeat(seq('\\', reserved('nothing', $.name))),
       ),
 
       _name: $ => choice(
@@ -313,7 +321,7 @@ module.exports = function defineGrammar(dialect) {
       _namespace_use_group: $ => seq(
         field('type', optional($._namespace_use_type)),
         optional('\\'),
-        $.namespace_name,
+        alias($._qualified_namespace_name, $.namespace_name),
         '\\',
         field('body', $.namespace_use_group),
       ),
@@ -626,6 +634,7 @@ module.exports = function defineGrammar(dialect) {
       ),
 
       named_type: $ => choice(
+        prec(-1, alias(keyword('static', false), $.name)),
         reserved('classes', $.name),
         $.qualified_name,
         $.relative_name,
@@ -651,17 +660,17 @@ module.exports = function defineGrammar(dialect) {
       ))),
 
       primitive_type: _ => choice(
-        'array',
-        'bool',
+        keyword('array'),
+        keyword('bool'),
         keyword('callable', false), // not legal in property types
         keyword('false', false),
-        'float',
-        'int',
+        keyword('float'),
+        keyword('int'),
         keyword('iterable', false),
         keyword('mixed', false),
-        'null',
-        'object',
-        'string',
+        keyword('null'),
+        keyword('object'),
+        keyword('string'),
         keyword('true', false),
         keyword('void', false),
       ),
@@ -1421,8 +1430,26 @@ module.exports = function defineGrammar(dialect) {
 
       _simple_string_part: $ => choice(
         alias($._simple_string_member_access_expression, $.member_access_expression),
+        alias($._legacy_string_dynamic_variable_name, $.dynamic_variable_name),
         $._simple_variable,
         alias($._simple_string_subscript_expression, $.subscript_expression),
+      ),
+
+      _legacy_string_dynamic_variable_name: $ => seq(
+        '$',
+        '{',
+        choice(
+          alias($._string_varname, $.name),
+          alias($._legacy_string_subscript_expression, $.subscript_expression),
+        ),
+        '}',
+      ),
+
+      _legacy_string_subscript_expression: $ => seq(
+        alias($._string_varname, $.name),
+        '[',
+        $.expression,
+        ']',
       ),
 
       // Note: remember to also update the is_escapable_sequence method in the

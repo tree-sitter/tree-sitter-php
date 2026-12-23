@@ -1,0 +1,62 @@
+=================================================
+Keyword expressions remain reserved in dynamic variable braces
+:error
+=================================================
+
+<?php
+echo ${while};
+
+---
+
+(program (php_tag) (ERROR) (empty_statement))
+
+=================================================
+Bare keyword expressions remain reserved
+:error
+=================================================
+
+<?php
+echo while;
+
+---
+
+(program (php_tag) (ERROR) (empty_statement))
+
+=================================================
+Legacy interpolated variable labels may be keywords
+=================================================
+
+<?php
+echo "${while} ${function[0]}";
+
+---
+
+(program
+  (php_tag)
+  (echo_statement
+    (encapsed_string
+      (dynamic_variable_name (name))
+      (string_content)
+      (dynamic_variable_name
+        (subscript_expression (name) (integer))))))
+
+=================================================
+Keywords remain valid inside qualified names
+=================================================
+
+<?php
+namespace while;
+echo while\Foo;
+echo namespace\while;
+echo \namespace\while;
+
+---
+
+(program
+  (php_tag)
+  (namespace_definition (namespace_name (name)))
+  (echo_statement
+    (qualified_name (namespace_name (name)) (name)))
+  (echo_statement (relative_name (name)))
+  (echo_statement
+    (qualified_name (namespace_name (name)) (name))))
