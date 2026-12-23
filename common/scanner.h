@@ -19,6 +19,9 @@ enum TokenType {
     HEREDOC_END,
     NOWDOC_STRING,
     NEW_LINE,
+    QUALIFIED_NAME_PREFIX,
+    RELATIVE_NAME_PREFIX,
+    STRING_VARNAME,
     SENTINEL_ERROR, // Unused token used to indicate error recovery mode
 };
 
@@ -414,6 +417,45 @@ static bool scan(Scanner *scanner, TSLexer *lexer, const bool *valid_symbols) {
 
         array_push(&scanner->heredocs, heredoc);
         return true;
+    }
+
+    if (valid_symbols[QUALIFIED_NAME_PREFIX] || valid_symbols[RELATIVE_NAME_PREFIX] || valid_symbols[STRING_VARNAME]) {
+        bool can_string_varname = valid_symbols[STRING_VARNAME] && is_valid_name_start(lexer->lookahead);
+        while (is_php_whitespace(lexer->lookahead)) {
+            skip(lexer);
+        }
+        if (is_valid_name_start(lexer->lookahead)) {
+            uint32_t length = 0;
+            bool is_namespace = true;
+            const char namespace_word[] = "namespace";
+            while (is_valid_name_char(lexer)) {
+                int32_t character = lexer->lookahead;
+                if (character >= 'A' && character <= 'Z') {
+                    character += 'a' - 'A';
+                }
+                is_namespace = is_namespace && length < 9 && character == namespace_word[length];
+                length++;
+                advance(lexer);
+            }
+            is_namespace = is_namespace && length == 9;
+            lexer->mark_end(lexer);
+            if (can_string_varname && (lexer->lookahead == '}' || lexer->lookahead == '[')) {
+                lexer->result_symbol = STRING_VARNAME;
+                return true;
+            }
+            if (lexer->lookahead != '\\') {
+                return false;
+            }
+            if (is_namespace && valid_symbols[RELATIVE_NAME_PREFIX]) {
+                lexer->result_symbol = RELATIVE_NAME_PREFIX;
+                return true;
+            }
+            if (valid_symbols[QUALIFIED_NAME_PREFIX]) {
+                lexer->result_symbol = QUALIFIED_NAME_PREFIX;
+                return true;
+            }
+            return false;
+        }
     }
 
     if (!scan_whitespace(lexer)) {
