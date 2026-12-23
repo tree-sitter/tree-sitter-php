@@ -1,0 +1,61 @@
+=================================================
+Heredoc delimiter text after a variable is content
+=================================================
+
+<?php
+echo <<<END
+$name END
+END;
+
+---
+
+(program
+  (php_tag)
+  (echo_statement
+    (heredoc
+      (heredoc_start)
+      (heredoc_body
+        (variable_name (name))
+        (string_content))
+      (heredoc_end))))
+
+=================================================
+Quoted heredoc delimiter text after a property is content
+=================================================
+
+<?php
+echo <<<"END"
+  $name->class END
+  END;
+
+---
+
+(program
+  (php_tag)
+  (echo_statement
+    (heredoc
+      (heredoc_start)
+      (heredoc_body
+        (string_content)
+        (member_access_expression (variable_name (name)) (name))
+        (string_content))
+      (heredoc_end))))
+
+=================================================
+Nowdoc delimiter text midway through a line is content
+=================================================
+
+<?php
+echo <<<'END'
+text END
+END;
+
+---
+
+(program
+  (php_tag)
+  (echo_statement
+    (nowdoc
+      (heredoc_start)
+      (nowdoc_body (nowdoc_string))
+      (heredoc_end))))

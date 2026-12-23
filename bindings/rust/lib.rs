@@ -343,6 +343,166 @@ mod tests {
     }
 
     #[test]
+    fn test_heredoc_delimiter_boundaries() {
+        let cases = [
+            ("<<<END\n$name END\nEND", true),
+            ("<<<END\n$name END\nstill body\nEND", true),
+            ("<<<END\n{$name} END\nEND", true),
+            ("<<<END\n$name->class END\nEND", true),
+            ("<<<END\n$name[while] END\nEND", true),
+            ("<<<END\n  $name END\n  END", true),
+            ("<<<END\nENDmore\nEND0\nENDé\nEND", true),
+            ("<<<END\nEND", true),
+            ("<<<END\n\n\nEND", true),
+            ("<<<END\n\n$name\n\nEND", true),
+            ("<<<\"END\"\ntext\nEND", true),
+            ("<<<'END'\n$name END\nEND", true),
+            ("<<<'END'\nEND", true),
+            ("<<<'END'\n\n\nEND", true),
+            ("<<<'END'\n  text\n  END", true),
+            ("<<<  END\ntext\nEND", true),
+            ("<<< \"END\"\ntext\nEND", true),
+            ("<<< 'END'\ntext\nEND", true),
+            ("<<<ID123\ntext\nID123", true),
+            ("<<<\"ID123\"\ntext\nID123", true),
+            ("<<<'ID123'\ntext\nID123", true),
+            ("<<<é𐀀\ntext\né𐀀", true),
+            ("<<<\u{a0}END\ntext\n\u{a0}END", true),
+            ("<<<\"\u{a0}END\"\ntext\n\u{a0}END", true),
+            ("<<<OUTER\n{$fn(<<<INNER\ntext\nINNER)}\nOUTER", true),
+            ("<<<END\r$name END\rEND", true),
+            ("<<<END\r\n$name END\r\nEND", true),
+            ("<<<'END'\rtext END\rEND", true),
+            ("<<<'END'\r\ntext END\r\nEND", true),
+            ("<<<E E", false),
+            ("<<<\"ABC\ntext\nABC", false),
+            ("<<<ID\"\na\nID", false),
+            ("<<<123\nok\n123", false),
+            ("<<<\"123\"\ntext\n123", false),
+            ("<<<'123'\ntext\n123", false),
+            ("<<<\"END'\ntext\nEND", false),
+            ("<<<'END\"\ntext\nEND", false),
+            ("<<<\" END\"\ntext\nEND", false),
+            ("<<<' END'\ntext\nEND", false),
+            ("<<<END \ntext\nEND", false),
+            ("<<<\"END\" \ntext\nEND", false),
+            ("<<<'END' \ntext\nEND", false),
+            ("<<<END // comment\ntext\nEND", false),
+            ("<<<\nEND\ntext\nEND", false),
+            ("<<<END\ntext\n\u{b}END", false),
+            ("<<<END\ntext\n\u{c}END", false),
+            ("<<<END\ntext\n\u{a0}END", false),
+            ("<<<END\ntext\n\u{2003}END", false),
+        ];
+        for (language, prefix) in [
+            (super::LANGUAGE_PHP, "<?php\n"),
+            (super::LANGUAGE_PHP_ONLY, ""),
+        ] {
+            let mut parser = tree_sitter::Parser::new();
+            parser.set_language(&language.into()).unwrap();
+            for (expression, valid) in cases {
+                let source = format!("{prefix}$value = {expression};");
+                let tree = parser.parse(&source, None).unwrap();
+                assert_eq!(!tree.root_node().has_error(), valid, "{source:?}");
+                if valid {
+                    let expression = tree
+                        .root_node()
+                        .named_child(if prefix.is_empty() { 0 } else { 1 })
+                        .unwrap()
+                        .named_child(0)
+                        .unwrap()
+                        .child_by_field_name("right")
+                        .unwrap();
+                    let end = expression.child_by_field_name("end_tag").unwrap();
+                    let label = source
+                        .rsplit(['\n', '\r'])
+                        .next()
+                        .unwrap()
+                        .trim_start_matches([' ', '\t'])
+                        .strip_suffix(';')
+                        .unwrap();
+                    assert_eq!(
+                        end.utf8_text(source.as_bytes()).unwrap(),
+                        label,
+                        "{source:?}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn test_incremental_heredoc_delimiters() {
+        for (language, prefix) in [
+            (super::LANGUAGE_PHP, "<?php\n"),
+            (super::LANGUAGE_PHP_ONLY, ""),
+        ] {
+            let mut parser = tree_sitter::Parser::new();
+            parser.set_language(&language.into()).unwrap();
+            for newline in ["\n", "\r\n", "\r"] {
+                let mut source =
+                    format!("{prefix}$a = <<<END\n$x END\nEND;\n$b = <<<'SECOND'\ntext\nSECOND;\n")
+                        .replace('\n', newline);
+                let mut tree = parser.parse(&source, None).unwrap();
+                assert!(!tree.root_node().has_error());
+                for (needle, insertion) in [
+                    ("$x END", "0"),
+                    ("\nEND", "0\nEND"),
+                    ("\nSECOND", "0\nSECOND"),
+                ] {
+                    let needle = needle.replace('\n', newline);
+                    let insertion = insertion.replace('\n', newline);
+                    let start = source.find(&needle).unwrap() + needle.len();
+                    let point = tree_sitter::Point {
+                        row: source[..start]
+                            .bytes()
+                            .filter(|byte| *byte == b'\n')
+                            .count(),
+                        column: start - source[..start].rfind('\n').map_or(0, |index| index + 1),
+                    };
+                    let mut end_point = point;
+                    for byte in insertion.bytes() {
+                        if byte == b'\n' {
+                            end_point.row += 1;
+                            end_point.column = 0;
+                        } else {
+                            end_point.column += 1;
+                        }
+                    }
+                    tree.edit(&tree_sitter::InputEdit {
+                        start_byte: start,
+                        old_end_byte: start,
+                        new_end_byte: start + insertion.len(),
+                        start_position: point,
+                        old_end_position: point,
+                        new_end_position: end_point,
+                    });
+                    source.insert_str(start, &insertion);
+                    let incremental = parser.parse(&source, Some(&tree)).unwrap();
+                    let fresh = parser.parse(&source, None).unwrap();
+                    assert!(!incremental.root_node().has_error(), "{source:?}");
+                    assert_eq!(
+                        incremental.root_node().to_sexp(),
+                        fresh.root_node().to_sexp(),
+                        "{source:?}"
+                    );
+                    let mut nodes = vec![(incremental.root_node(), fresh.root_node())];
+                    while let Some((actual, expected)) = nodes.pop() {
+                        assert_eq!(actual.byte_range(), expected.byte_range(), "{source:?}");
+                        for index in 0..actual.child_count() {
+                            nodes.push((
+                                actual.child(index).unwrap(),
+                                expected.child(index).unwrap(),
+                            ));
+                        }
+                    }
+                    tree = incremental;
+                }
+            }
+        }
+    }
+
+    #[test]
     fn test_many_sequential_heredocs() {
         let long_tag = "HEREDOC_".repeat(30);
         assert_no_error(

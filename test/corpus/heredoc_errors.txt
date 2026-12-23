@@ -1,0 +1,69 @@
+=================================================
+Heredoc opening delimiter requires a newline
+:error
+=================================================
+
+<?php
+<<<EOF EOF;
+
+---
+
+(program
+  (php_tag)
+  (ERROR))
+
+=================================================
+Heredoc opening quote must have a closing quote
+:error
+=================================================
+
+<?php
+echo <<<"ABC
+text
+ABC;
+
+---
+
+(program (php_tag) (ERROR))
+
+=================================================
+Heredoc closing quote must have an opening quote
+:error
+=================================================
+
+<?php
+echo <<<ID"
+a
+ID;
+
+---
+
+(program (php_tag) (ERROR))
+
+=================================================
+Heredoc label cannot begin with a digit
+:error
+=================================================
+
+<?php
+echo <<<123
+ok
+123;
+
+---
+
+(program (php_tag) (ERROR))
+
+=================================================
+Nowdoc opening delimiter requires a newline
+:error
+=================================================
+
+<?php
+<<<'EOF' EOF;
+
+---
+
+(program
+  (php_tag)
+  (ERROR))
