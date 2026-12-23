@@ -104,8 +104,15 @@
               "value": 1,
               "content": {
                 "type": "PATTERN",
-                "value": "[^\\s<][^<]*"
+                "value": "#[^<]*"
               }
+            }
+          },
+          {
+            "type": "TOKEN",
+            "content": {
+              "type": "PATTERN",
+              "value": "[^ \\t\\r\\n<][^<]*"
             }
           }
         ]
@@ -7602,8 +7609,12 @@
             "type": "FIELD",
             "name": "name",
             "content": {
-              "type": "SYMBOL",
-              "name": "name"
+              "type": "RESERVED",
+              "content": {
+                "type": "SYMBOL",
+                "name": "name"
+              },
+              "context_name": "nothing"
             }
           }
         ]
@@ -9709,7 +9720,7 @@
     },
     "name": {
       "type": "PATTERN",
-      "value": "[_a-zA-Z\\u0080-\\u009f\\u00a1-\\u200a\\u200c-\\u205f\\u2061-\\ufefe\\uff00-\\uffff\\u{10000}-\\u{10ffff}][_a-zA-Z\\u0080-\\u009f\\u00a1-\\u200a\\u200c-\\u205f\\u2061-\\ufefe\\uff00-\\uffff\\u{10000}-\\u{10ffff}\\d]*",
+      "value": "[_a-zA-Z\\x80-\\u{10ffff}][_a-zA-Z0-9\\x80-\\u{10ffff}]*",
       "flags": "u"
     },
     "comment": {
@@ -9799,7 +9810,7 @@
     },
     {
       "type": "PATTERN",
-      "value": "[\\s\\u00A0\\u200B\\u2060\\uFEFF]"
+      "value": "[ \\t\\r\\n]"
     }
   ],
   "conflicts": [
