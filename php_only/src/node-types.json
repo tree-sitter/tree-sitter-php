@@ -4141,6 +4141,16 @@
           }
         ]
       },
+      "final": {
+        "multiple": true,
+        "required": false,
+        "types": [
+          {
+            "type": "final_modifier",
+            "named": true
+          }
+        ]
+      },
       "name": {
         "multiple": false,
         "required": true,
@@ -4156,7 +4166,7 @@
         ]
       },
       "readonly": {
-        "multiple": false,
+        "multiple": true,
         "required": false,
         "types": [
           {
@@ -4177,7 +4187,7 @@
       },
       "visibility": {
         "multiple": true,
-        "required": true,
+        "required": false,
         "types": [
           {
             "type": "visibility_modifier",
