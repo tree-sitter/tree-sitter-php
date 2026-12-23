@@ -41,7 +41,9 @@ class EggInfo(egg_info):
     def find_sources(self):
         super().find_sources()
         self.filelist.recursive_include("queries", "*.scm")
-        self.filelist.include("php/src/tree_sitter/*.h")
+        self.filelist.recursive_include("common", "*.h")
+        self.filelist.recursive_include("php/src/tree_sitter", "*.h")
+        self.filelist.recursive_include("php_only/src/tree_sitter", "*.h")
 
 
 setup(
