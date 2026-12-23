@@ -63,6 +63,7 @@ jobs:
         with:
           files: |
             examples/**/*.php
+            !examples/phpunit/tools/.php-scoper/vendor/**
           invalid-files: |
             examples/framework/tests/Foundation/Fixtures/bad-syntax-strategy.php
             examples/phpunit/tests/_files/PropertyBased/NameResolution/CannotBeParsed.php
