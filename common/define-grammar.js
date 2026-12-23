@@ -1467,29 +1467,12 @@ module.exports = function defineGrammar(dialect) {
         ),
       )),
 
-      _interpolated_string_body: $ => repeat1(
-        choice(
-          $.escape_sequence,
-          seq($.variable_name, alias($.encapsed_string_chars_after_variable, $.string_content)),
-          alias($.encapsed_string_chars, $.string_content),
-          $._simple_string_part,
-          $._complex_string_part,
-          alias('\\u', $.string_content),
-        ),
+      _interpolated_string_body: $ => interpolatedStringBody(
+        $, $.encapsed_string_chars, $.encapsed_string_chars_after_variable,
       ),
 
-      _interpolated_string_body_heredoc: $ => repeat1(
-        choice(
-          $.escape_sequence,
-          seq(
-            $.variable_name,
-            alias($.encapsed_string_chars_after_variable_heredoc, $.string_content),
-          ),
-          alias($.encapsed_string_chars_heredoc, $.string_content),
-          $._simple_string_part,
-          $._complex_string_part,
-          alias('\\u', $.string_content),
-        ),
+      _interpolated_string_body_heredoc: $ => interpolatedStringBody(
+        $, $.encapsed_string_chars_heredoc, $.encapsed_string_chars_after_variable_heredoc,
       ),
 
       encapsed_string: $ => prec.right(seq(
@@ -1547,15 +1530,8 @@ module.exports = function defineGrammar(dialect) {
         field('end_tag', $.heredoc_end),
       ),
 
-      _interpolated_execution_operator_body: $ => repeat1(
-        choice(
-          $.escape_sequence,
-          seq($.variable_name, alias($.execution_string_chars_after_variable, $.string_content)),
-          alias($.execution_string_chars, $.string_content),
-          $._simple_string_part,
-          $._complex_string_part,
-          alias('\\u', $.string_content),
-        ),
+      _interpolated_execution_operator_body: $ => interpolatedStringBody(
+        $, $.execution_string_chars, $.execution_string_chars_after_variable,
       ),
 
       shell_command_expression: $ => seq(
@@ -1710,6 +1686,15 @@ function keyword(word, aliasAsWord = true) {
   if (aliasAsWord) result = alias(result, word);
   return result;
 }
+
+const interpolatedStringBody = ($, characters, afterVariable) => repeat1(choice(
+  $.escape_sequence,
+  seq($.variable_name, alias(afterVariable, $.string_content)),
+  alias(characters, $.string_content),
+  $._simple_string_part,
+  $._complex_string_part,
+  alias('\\u', $.string_content),
+));
 
 /**
  * Creates a rule to match one or more of the rules separated by a comma
