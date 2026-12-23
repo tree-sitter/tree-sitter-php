@@ -89,3 +89,15 @@ const FALSE = 1;
 ---
 
 (program)
+==============================
+Exit comma requires an argument
+:error
+==============================
+
+<?php
+exit(,);
+
+---
+
+(program)
+
