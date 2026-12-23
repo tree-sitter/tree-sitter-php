@@ -158218,8 +158218,8 @@ TS_PUBLIC const TSLanguage *tree_sitter_php_only(void) {
     .max_reserved_word_set_size = 74,
     .metadata = {
       .major_version = 0,
-      .minor_version = 25,
-      .patch_version = 3,
+      .minor_version = 26,
+      .patch_version = 0,
     },
   };
   return &language;
