@@ -1179,7 +1179,7 @@
     }
   },
   {
-    "type": "boolean",
+    "type": "bottom_type",
     "named": true,
     "fields": {}
   },
@@ -1867,6 +1867,14 @@
         },
         {
           "type": "expression",
+          "named": true
+        },
+        {
+          "type": "name",
+          "named": true
+        },
+        {
+          "type": "subscript_expression",
           "named": true
         },
         {
@@ -5362,6 +5370,11 @@
     }
   },
   {
+    "type": "var_modifier",
+    "named": true,
+    "fields": {}
+  },
+  {
     "type": "variable_name",
     "named": true,
     "fields": {},
@@ -5767,7 +5780,7 @@
     "named": false
   },
   {
-    "type": "bottom_type",
+    "type": "boolean",
     "named": true
   },
   {
@@ -6078,10 +6091,6 @@
   {
     "type": "use",
     "named": false
-  },
-  {
-    "type": "var_modifier",
-    "named": true
   },
   {
     "type": "while",
