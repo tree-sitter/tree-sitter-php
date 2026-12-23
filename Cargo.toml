@@ -12,6 +12,7 @@ keywords = ["incremental", "parsing", "tree-sitter", "php"]
 categories = ["parsing", "text-editors"]
 repository = "https://github.com/tree-sitter/tree-sitter-php"
 edition = "2021"
+rust-version = "1.90"
 autoexamples = false
 
 build = "bindings/rust/build.rs"
@@ -31,10 +32,10 @@ include = [
 path = "bindings/rust/lib.rs"
 
 [dependencies]
-tree-sitter-language = "0.1"
+tree-sitter-language = "0.1.9"
 
 [build-dependencies]
-cc = "1.2"
+cc = "1.15"
 
 [dev-dependencies]
-tree-sitter = "0.27"
+tree-sitter = "0.27.3"
