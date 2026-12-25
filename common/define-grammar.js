@@ -749,7 +749,20 @@ module.exports = function defineGrammar(dialect) {
         $.null,
       ),
 
-      float: _ => /\d*(_\d+)*((\.\d*(_\d+)*)?([eE][\+-]?\d+(_\d+)*)|(\.\d*(_\d+)*)([eE][\+-]?\d+(_\d+)*)?)/,
+      // LNUM, DNUM and EXPONENT_DNUM of php-src's Zend/zend_language_scanner.l.
+      // A float has a digit before its exponent, so `e2` and `E10` are names.
+      float: _ => {
+        const lnum = /\d+(_\d+)*/;
+        const dnum = choice(
+          seq(optional(lnum), '.', lnum),
+          seq(lnum, '.', optional(lnum)),
+        );
+        const exponentDnum = seq(choice(lnum, dnum), /[eE][+-]?/, lnum);
+        return token(choice(
+          dnum,
+          exponentDnum,
+        ));
+      },
 
       try_statement: $ => seq(
         keyword('try'),
