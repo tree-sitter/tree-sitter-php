@@ -49,6 +49,27 @@ Floats
 )
 
 ==========================
+Floats with a trailing point, a leading point and separators
+==========================
+
+<?php
+
+1.;
+1.e3;
+.5e+3;
+1_0.0_1E-1_0;
+
+---
+
+(program
+  (php_tag)
+  (expression_statement (float))
+  (expression_statement (float))
+  (expression_statement (float))
+  (expression_statement (float))
+)
+
+==========================
 Integers
 ==========================
 

@@ -424,3 +424,68 @@ const bool = 1, float = 2, int = 3, object = 4, string = 5;
     (const_element (name) (integer))
     (const_element (name) (integer))
     (const_element (name) (integer))))
+
+=========================================
+Names shaped like a float exponent
+=========================================
+
+<?php
+
+function e2($x) { return $x; }
+const E10 = 1;
+
+e2($y);
+echo "a" . e2(E10);
+$r = 1 + e1;
+$r = e+1;
+$r = $s.e1;
+$r = _1e2;
+foo(e2: 1);
+e3:
+
+---
+
+(program
+  (php_tag)
+  (function_definition
+    name: (name)
+    parameters: (formal_parameters (simple_parameter name: (variable_name (name))))
+    body: (compound_statement (return_statement (variable_name (name)))))
+  (const_declaration (const_element (name) (integer)))
+  (expression_statement
+    (function_call_expression
+      function: (name)
+      arguments: (arguments (argument (variable_name (name))))))
+  (echo_statement
+    (binary_expression
+      left: (encapsed_string (string_content))
+      right: (function_call_expression
+        function: (name)
+        arguments: (arguments (argument (name))))))
+  (expression_statement
+    (assignment_expression
+      left: (variable_name (name))
+      right: (binary_expression
+        left: (integer)
+        right: (name))))
+  (expression_statement
+    (assignment_expression
+      left: (variable_name (name))
+      right: (binary_expression
+        left: (name)
+        right: (integer))))
+  (expression_statement
+    (assignment_expression
+      left: (variable_name (name))
+      right: (binary_expression
+        left: (variable_name (name))
+        right: (name))))
+  (expression_statement
+    (assignment_expression
+      left: (variable_name (name))
+      right: (name)))
+  (expression_statement
+    (function_call_expression
+      function: (name)
+      arguments: (arguments (argument name: (name) (integer)))))
+  (named_label_statement (name)))
