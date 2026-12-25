@@ -101,3 +101,15 @@ exit(,);
 
 (program)
 
+==============================
+A point without a digit is not a float
+:error
+==============================
+
+<?php
+echo .;
+
+---
+
+(program)
+
