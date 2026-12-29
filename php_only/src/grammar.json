@@ -2227,8 +2227,29 @@
             "value": "insteadof"
           },
           {
-            "type": "SYMBOL",
-            "name": "name"
+            "type": "SEQ",
+            "members": [
+              {
+                "type": "SYMBOL",
+                "name": "_name"
+              },
+              {
+                "type": "REPEAT",
+                "content": {
+                  "type": "SEQ",
+                  "members": [
+                    {
+                      "type": "STRING",
+                      "value": ","
+                    },
+                    {
+                      "type": "SYMBOL",
+                      "name": "_name"
+                    }
+                  ]
+                }
+              }
+            ]
           }
         ]
       }
@@ -2269,8 +2290,17 @@
                   "type": "CHOICE",
                   "members": [
                     {
-                      "type": "SYMBOL",
-                      "name": "visibility_modifier"
+                      "type": "CHOICE",
+                      "members": [
+                        {
+                          "type": "SYMBOL",
+                          "name": "visibility_modifier"
+                        },
+                        {
+                          "type": "SYMBOL",
+                          "name": "final_modifier"
+                        }
+                      ]
                     },
                     {
                       "type": "BLANK"
@@ -2287,8 +2317,17 @@
               "type": "SEQ",
               "members": [
                 {
-                  "type": "SYMBOL",
-                  "name": "visibility_modifier"
+                  "type": "CHOICE",
+                  "members": [
+                    {
+                      "type": "SYMBOL",
+                      "name": "visibility_modifier"
+                    },
+                    {
+                      "type": "SYMBOL",
+                      "name": "final_modifier"
+                    }
+                  ]
                 },
                 {
                   "type": "CHOICE",

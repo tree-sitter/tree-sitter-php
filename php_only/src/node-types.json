@@ -5265,6 +5265,10 @@
           "named": true
         },
         {
+          "type": "final_modifier",
+          "named": true
+        },
+        {
           "type": "name",
           "named": true
         },
@@ -5316,6 +5320,14 @@
         },
         {
           "type": "name",
+          "named": true
+        },
+        {
+          "type": "qualified_name",
+          "named": true
+        },
+        {
+          "type": "relative_name",
           "named": true
         }
       ]
