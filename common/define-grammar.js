@@ -503,7 +503,7 @@ module.exports = function defineGrammar(dialect) {
       use_instead_of_clause: $ => prec.left(seq(
         $.class_constant_access_expression,
         keyword('insteadof'),
-        $.name,
+        commaSep1($._name),
       )),
 
       use_as_clause: $ => seq(
@@ -511,11 +511,11 @@ module.exports = function defineGrammar(dialect) {
         keyword('as'),
         choice(
           seq(
-            optional($.visibility_modifier),
+            optional(choice($.visibility_modifier, $.final_modifier)),
             $.name,
           ),
           seq(
-            $.visibility_modifier,
+            choice($.visibility_modifier, $.final_modifier),
             optional($.name),
           ),
         ),
