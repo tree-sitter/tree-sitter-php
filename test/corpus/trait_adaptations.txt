@@ -1,0 +1,107 @@
+=========================================
+Several traits after insteadof
+=========================================
+
+<?php
+
+class Pier
+{
+    use Crane, Winch, Hoist {
+        Crane::lift insteadof Winch, Hoist;
+    }
+}
+
+---
+
+(program
+  (php_tag)
+  (class_declaration
+    name: (name)
+    body: (declaration_list
+      (use_declaration
+        (name)
+        (name)
+        (name)
+        (use_list
+          (use_instead_of_clause
+            (class_constant_access_expression
+              (name)
+              (name))
+            (name)
+            (name)))))))
+
+=========================================
+Full names after insteadof
+=========================================
+
+<?php
+
+class Pier
+{
+    use Yard\Crane, \Dock\Winch {
+        Yard\Crane::lift insteadof \Dock\Winch;
+    }
+}
+
+---
+
+(program
+  (php_tag)
+  (class_declaration
+    name: (name)
+    body: (declaration_list
+      (use_declaration
+        (qualified_name
+          prefix: (namespace_name
+            (name))
+          (name))
+        (qualified_name
+          prefix: (namespace_name
+            (name))
+          (name))
+        (use_list
+          (use_instead_of_clause
+            (class_constant_access_expression
+              (qualified_name
+                prefix: (namespace_name
+                  (name))
+                (name))
+              (name))
+            (qualified_name
+              prefix: (namespace_name
+                (name))
+              (name))))))))
+
+=========================================
+A final method of a trait
+=========================================
+
+<?php
+
+class Pier
+{
+    use Crane {
+        lift as final;
+        Crane::drop as final lower;
+    }
+}
+
+---
+
+(program
+  (php_tag)
+  (class_declaration
+    name: (name)
+    body: (declaration_list
+      (use_declaration
+        (name)
+        (use_list
+          (use_as_clause
+            (name)
+            (final_modifier))
+          (use_as_clause
+            (class_constant_access_expression
+              (name)
+              (name))
+            (final_modifier)
+            (name)))))))
