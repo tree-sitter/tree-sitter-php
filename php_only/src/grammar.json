@@ -5503,12 +5503,56 @@
       "type": "SEQ",
       "members": [
         {
-          "type": "SYMBOL",
-          "name": "expression"
+          "type": "CHOICE",
+          "members": [
+            {
+              "type": "SYMBOL",
+              "name": "expression"
+            },
+            {
+              "type": "ALIAS",
+              "content": {
+                "type": "SYMBOL",
+                "name": "_void_cast_expression"
+              },
+              "named": true,
+              "value": "cast_expression"
+            }
+          ]
         },
         {
           "type": "SYMBOL",
           "name": "_semicolon"
+        }
+      ]
+    },
+    "_void_cast_expression": {
+      "type": "SEQ",
+      "members": [
+        {
+          "type": "FIELD",
+          "name": "type",
+          "content": {
+            "type": "ALIAS",
+            "content": {
+              "type": "TOKEN",
+              "content": {
+                "type": "PATTERN",
+                "value": "\\([ \\t]*void[ \\t]*\\)",
+                "flags": "i"
+              }
+            },
+            "named": true,
+            "value": "cast_type"
+          }
+        },
+        {
+          "type": "FIELD",
+          "name": "value",
+          "content": {
+            "type": "SYMBOL",
+            "name": "expression"
+          }
         }
       ]
     },
@@ -7710,6 +7754,11 @@
                 {
                   "type": "PATTERN",
                   "value": "static",
+                  "flags": "i"
+                },
+                {
+                  "type": "PATTERN",
+                  "value": "list",
                   "flags": "i"
                 },
                 {

@@ -3172,3 +3172,77 @@ $loadSeveral = fn($id) => $id
                 (argument
                   (variable_name
                     (name)))))))))))
+
+===============================================
+Named argument called list
+===============================================
+
+<?php
+
+f(list: 1, LIST: 2);
+f(list($a) = $b);
+
+---
+
+(program
+  (php_tag)
+  (expression_statement
+    (function_call_expression
+      (name)
+      (arguments
+        (argument
+          (name)
+          (integer))
+        (argument
+          (name)
+          (integer)))))
+  (expression_statement
+    (function_call_expression
+      (name)
+      (arguments
+        (argument
+          (assignment_expression
+            (list_literal
+              (variable_name
+                (name)))
+            (variable_name
+              (name))))))))
+
+===============================================
+Void casts
+===============================================
+
+<?php
+
+(void) f();
+( VOID ) $a->b();
+if ($a) (void) f();
+
+---
+
+(program
+  (php_tag)
+  (expression_statement
+    (cast_expression
+      (cast_type)
+      (function_call_expression
+        (name)
+        (arguments))))
+  (expression_statement
+    (cast_expression
+      (cast_type)
+      (member_call_expression
+        (variable_name
+          (name))
+        (name)
+        (arguments))))
+  (if_statement
+    (parenthesized_expression
+      (variable_name
+        (name)))
+    (expression_statement
+      (cast_expression
+        (cast_type)
+        (function_call_expression
+          (name)
+          (arguments))))))
