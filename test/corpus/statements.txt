@@ -507,3 +507,32 @@ exit(
       (name)
       (arguments
         (argument (variable_name (name)))))))
+
+===============================================
+Labels named like a cast type
+===============================================
+
+<?php
+
+string:
+$a = 1;
+goto string;
+binary: goto int;
+
+---
+
+(program
+  (php_tag)
+  (named_label_statement
+    (name))
+  (expression_statement
+    (assignment_expression
+      (variable_name
+        (name))
+      (integer)))
+  (goto_statement
+    (name))
+  (named_label_statement
+    (name))
+  (goto_statement
+    (name)))
