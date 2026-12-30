@@ -85,10 +85,6 @@ const CAST_TYPES = [
 
 const CAST_TYPE_CONSTANT_NAMES = CAST_TYPES.filter(type => !['array', 'unset'].includes(type));
 
-const CAST_TYPE_CLASS_NAMES = CAST_TYPE_CONSTANT_NAMES.filter(type => ![
-  'bool', 'float', 'int', 'object', 'string',
-].includes(type));
-
 module.exports = function defineGrammar(dialect) {
   if (dialect !== 'php' && dialect !== 'php_only') {
     throw new Error(`Unknown dialect ${dialect}`);
@@ -309,7 +305,7 @@ module.exports = function defineGrammar(dialect) {
 
       _name: $ => choice(
         alias(keyword('static', false), $.name),
-        alias(choice(...CAST_TYPE_CLASS_NAMES.map(type => keyword(type, false))), $.name),
+        alias(choice(...CAST_TYPE_CONSTANT_NAMES.map(type => keyword(type, false))), $.name),
         reserved('classes', $.name),
         $.qualified_name,
         $.relative_name,
@@ -779,7 +775,9 @@ module.exports = function defineGrammar(dialect) {
         field('body', $.compound_statement),
       ),
 
-      type_list: $ => pipeSep1($.named_type),
+      type_list: $ => pipeSep1(choice($.named_type, alias($._cast_type_named_type, $.named_type))),
+
+      _cast_type_named_type: $ => alias(choice(...CAST_TYPE_CONSTANT_NAMES.map(type => keyword(type, false))), $.name),
 
       finally_clause: $ => seq(
         keyword('finally'),
@@ -787,7 +785,7 @@ module.exports = function defineGrammar(dialect) {
       ),
 
       goto_statement: $ => seq(
-        keyword('goto'), $.name, $._semicolon,
+        keyword('goto'), $._label_name, $._semicolon,
       ),
 
       continue_statement: $ => seq(
@@ -1015,7 +1013,12 @@ module.exports = function defineGrammar(dialect) {
 
       compound_statement: $ => seq('{', repeat($.statement), '}'),
 
-      named_label_statement: $ => seq($.name, ':'),
+      named_label_statement: $ => seq($._label_name, ':'),
+
+      _label_name: $ => choice(
+        $.name,
+        alias(choice(...CAST_TYPE_CONSTANT_NAMES.map(type => keyword(type, false))), $.name),
+      ),
 
       expression_statement: $ => seq($.expression, $._semicolon),
 

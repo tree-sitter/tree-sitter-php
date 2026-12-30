@@ -3172,3 +3172,155 @@ $loadSeveral = fn($id) => $id
                 (argument
                   (variable_name
                     (name)))))))))))
+
+===============================================
+Functions named like a cast type
+===============================================
+
+<?php
+
+string('x');
+int(1) + float(2);
+$a = ['b' => object(Foo::class), 'c' => bool(...)];
+$d = $e ? string($f)->g() : (string) string($h);
+f(string: 1, int);
+
+---
+
+(program
+  (php_tag)
+  (expression_statement
+    (function_call_expression
+      (name)
+      (arguments
+        (argument
+          (string
+            (string_content))))))
+  (expression_statement
+    (binary_expression
+      (function_call_expression
+        (name)
+        (arguments
+          (argument
+            (integer))))
+      (function_call_expression
+        (name)
+        (arguments
+          (argument
+            (integer))))))
+  (expression_statement
+    (assignment_expression
+      (variable_name
+        (name))
+      (array_creation_expression
+        (array_element_initializer
+          (string
+            (string_content))
+          (function_call_expression
+            (name)
+            (arguments
+              (argument
+                (class_constant_access_expression
+                  (name)
+                  (name))))))
+        (array_element_initializer
+          (string
+            (string_content))
+          (function_call_expression
+            (name)
+            (arguments
+              (variadic_placeholder)))))))
+  (expression_statement
+    (assignment_expression
+      (variable_name
+        (name))
+      (conditional_expression
+        (variable_name
+          (name))
+        (member_call_expression
+          (function_call_expression
+            (name)
+            (arguments
+              (argument
+                (variable_name
+                  (name)))))
+          (name)
+          (arguments))
+        (cast_expression
+          (cast_type)
+          (function_call_expression
+            (name)
+            (arguments
+              (argument
+                (variable_name
+                  (name)))))))))
+  (expression_statement
+    (function_call_expression
+      (name)
+      (arguments
+        (argument
+          (name)
+          (integer))
+        (argument
+          (name))))))
+
+===============================================
+Class references named like a cast type
+===============================================
+
+<?php
+
+String::b();
+$a = new String($b);
+$c = $d instanceof Object;
+#[String]
+function e() {}
+try {} catch (String | \A $e) {}
+
+---
+
+(program
+  (php_tag)
+  (expression_statement
+    (scoped_call_expression
+      (name)
+      (name)
+      (arguments)))
+  (expression_statement
+    (assignment_expression
+      (variable_name
+        (name))
+      (object_creation_expression
+        (name)
+        (arguments
+          (argument
+            (variable_name
+              (name)))))))
+  (expression_statement
+    (assignment_expression
+      (variable_name
+        (name))
+      (binary_expression
+        (variable_name
+          (name))
+        (name))))
+  (function_definition
+    (attribute_list
+      (attribute_group
+        (attribute
+          (name))))
+    (name)
+    (formal_parameters)
+    (compound_statement))
+  (try_statement
+    (compound_statement)
+    (catch_clause
+      (type_list
+        (named_type
+          (name))
+        (named_type
+          (qualified_name
+            (name))))
+      (variable_name
+        (name))
+      (compound_statement))))
