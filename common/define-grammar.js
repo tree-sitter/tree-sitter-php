@@ -1017,7 +1017,19 @@ module.exports = function defineGrammar(dialect) {
 
       named_label_statement: $ => seq($.name, ':'),
 
-      expression_statement: $ => seq($.expression, $._semicolon),
+      expression_statement: $ => seq(
+        choice(
+          $.expression,
+          alias($._void_cast_expression, $.cast_expression),
+        ),
+        $._semicolon,
+      ),
+
+      // `(void)` is one token in PHP, and the cast is a statement, not an expression.
+      _void_cast_expression: $ => seq(
+        field('type', alias(token(/\([ \t]*void[ \t]*\)/i), $.cast_type)),
+        field('value', $.expression),
+      ),
 
       expression: $ => choice(
         $.conditional_expression,
@@ -1342,6 +1354,7 @@ module.exports = function defineGrammar(dialect) {
             ...OTHER_RESERVED_KEYWORD_SET,
             ...CAST_TYPES.map(type => keyword(type, false)),
             ...RELATIVE_SCOPE_KEYWORDS.map(scope => keyword(scope, false)),
+            keyword('list', false),
             $.boolean,
           ),
           $.name,
